@@ -160,4 +160,16 @@ tasks.register<JacocoReport>("coberturaLogica") {
         html.required.set(true)
         xml.required.set(true)
     }
+    //el HTML de JaCoCo da en % las instrucciones y las ramas; las líneas las da como "faltan X de Y".
+    //Al terminar se escribe el % de líneas (la meta de la EP4) para no tener que calcularlo
+    doLast {
+        val xml = reports.xml.outputLocation.get().asFile.readText()
+        val total = Regex("""<counter type="LINE" missed="(\d+)" covered="(\d+)"/>""").findAll(xml).lastOrNull()
+        if (total != null) {
+            val (faltan, cubiertas) = total.destructured.toList().map { it.toInt() }
+            val porcentaje = 100.0 * cubiertas / (faltan + cubiertas)
+            println("Cobertura de líneas: %.2f %% (%d de %d)".format(porcentaje, cubiertas, faltan + cubiertas))
+            println("Informe: " + reports.html.outputLocation.get().asFile.resolve("index.html"))
+        }
+    }
 }
