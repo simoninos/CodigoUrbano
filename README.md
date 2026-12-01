@@ -163,7 +163,7 @@ Mientras un lugar quede en `null`, su cápsula funciona sin video (RN-35). Si se
 
 **1. Encender el backend**
 
-En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los cinco contenedores (MySQL, los tres microservicios y el gateway), espera a que respondan y muestra la IP del computador. Para comprobarlo: `http://localhost:8080/actuator/health` debe responder `UP`. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
+En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores (MySQL, Eureka, Kafka, los tres microservicios y el gateway) y espera a que respondan. Para comprobarlo: `http://localhost:8090/actuator/health` debe responder `UP`, y `http://localhost:8761` muestra en Eureka los servicios registrados. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
 
 **2. Ejecutar la app**
 1. Clonar el repositorio:
@@ -174,14 +174,35 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los cinco contene
 3. Elegir el emulador o el teléfono y presionar **Run ▶** (configuración `app`).
 4. Aceptar los permisos de **ubicación**, **cámara** y **notificaciones** cuando la app los pida.
 
-**Dirección del backend** (en *Iniciar sesión*, abajo: **"Servidor: …"**)
-- En el **emulador** no hay que configurar nada: la dirección de fábrica es `http://10.0.2.2:8080`, que es el computador visto desde el emulador.
-- En un **teléfono, con el celular como punto de acceso** (así se hace la demo): conecta el computador a la red del celular, toca **"Servidor: …"**, escribe la IP del computador en esa red (la muestra `iniciar-todo.ps1`, o `ipconfig`) y toca **Guardar y probar**. Debe decir "El servidor responde". La dirección queda guardada y cada petición la usa, sin reinstalar la app.
+**Dirección del backend** (en *Iniciar sesión*, abajo: **"Servidor: …"**). **No se escribe ninguna IP.**
+- **Local** (encendido por defecto): el backend corre en el mismo computador. En el **emulador** funciona sin configurar nada (`10.0.2.2`). En un **teléfono por USB**: `adb reverse tcp:8090 tcp:8090` y Local usa `localhost`. La app prueba esas direcciones en los puertos 8090 y 8080 y se queda con la que responde.
+- **Automático** (Local apagado): con el **celular como punto de acceso** (así se hace la demo) o en el mismo Wi-Fi, la app busca sola el gateway en la red: revisa las direcciones de la red del teléfono y se queda con la que contesta en `/api/descubrimiento` como `codigourbano-gateway` (`DetectorServidor`). Tarda unos segundos. Si no lo encuentra, muestra el aviso y el botón **Buscar de nuevo**.
+- La última dirección que funcionó y el modo quedan guardados. En automático, si al abrir el inicio de sesión la dirección guardada ya no responde (otra red u otra IP), la app vuelve a buscar sola.
 - El gateway del backend es `http` (sin certificado) y la IP la asigna el celular, por eso la app permite `http` (`res/xml/seguridad_red.xml`). Wikipedia, el mapa y los videos siguen yendo por `https`.
 
-**3. Pruebas unitarias**
+**3. Pruebas unitarias y cobertura**
 
-`./gradlew test` (en Windows, `gradlew test`). Son **245 pruebas** con JUnit, MockK y MockWebServer. `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido. El informe de cobertura de la lógica (sin pantallas) se genera con `gradlew coberturaLogica`, en `app/build/reports/jacoco/coberturaLogica/html/index.html`. Hoy cubre el **86,1 % de las líneas**.
+Son **277 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+
+Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
+
+```
+gradlew coberturaLogica          (Windows)
+./gradlew coberturaLogica        (Linux, macOS o Git Bash)
+```
+
+- Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html`.
+- Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
+- `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
+
+| Carpeta de pruebas | Qué cubre |
+| --- | --- |
+| `domain/` | Reglas de escaneo y de niveles |
+| `ui/` | ViewModels y reglas de cada pantalla: sesión, registro, recuperación, escaneo, ranking, admin, cápsulas, notificaciones, temas y servidor |
+| `data/` | Progreso, puntajes, sincronización, segundo plano, Wikipedia y seguridad de los escaneos |
+| `data/remoto/` | Retrofit contra el backend con MockWebServer, `EstadoServidor`, `DireccionServidor` (modo Local) y `DetectorServidor` (búsqueda automática) |
+| `navigation/` | Pestañas de la barra inferior |
 
 **En el emulador**
 - Fija la ubicación en Santiago: *Extended Controls (⋯) → Location*, por ejemplo en La Moneda (-33.44294, -70.65388). A menos de 100 m de un lugar sin escanear, su marcador late.
