@@ -91,7 +91,7 @@ private fun AjusteServidorPreview() {
         Surface {
             AjusteServidorContent(
                 estado = ServidorUiState(
-                    actual = "http://192.168.43.25:8090", deFabrica = "http://10.0.2.2:8080",
+                    actual = "http://192.168.43.25:8090", deFabrica = "http://10.0.2.2:8090",
                     modoLocal = false, dialogoAbierto = true, responde = true
                 ),
                 onEvent = {}

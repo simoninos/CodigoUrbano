@@ -32,10 +32,10 @@ class DireccionServidorTest {
 
     @Test
     fun normalizar_aceptaLoQueSeEscribeEnLaDemo() {
-        assertEquals("http://192.168.43.10:8080/", DireccionServidor.normalizar("192.168.43.10").toString())
+        assertEquals("http://192.168.43.10:8090/", DireccionServidor.normalizar("192.168.43.10").toString())
         assertEquals("http://192.168.43.10:9000/", DireccionServidor.normalizar(" 192.168.43.10:9000 ").toString())
         assertEquals("http://192.168.43.10:8080/", DireccionServidor.normalizar("http://192.168.43.10:8080/api/puntos?x=1").toString())
-        assertEquals("https://gateway.ejemplo.cl:8080/", DireccionServidor.normalizar("https://gateway.ejemplo.cl").toString())
+        assertEquals("https://gateway.ejemplo.cl:8090/", DireccionServidor.normalizar("https://gateway.ejemplo.cl").toString())
         assertNull(DireccionServidor.normalizar(""))
         assertNull(DireccionServidor.normalizar("192.168 .43.10"))
         assertNull(DireccionServidor.normalizar("ftp://192.168.43.10"))

@@ -23,8 +23,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         //BKD-01: dirección del API Gateway. Por defecto, el computador visto desde el emulador (10.0.2.2).
-        //Para un teléfono por USB: adb reverse tcp:8080 tcp:8080 y en gradle.properties urlBackend=http://localhost:8080/
-        val urlBackend = (project.findProperty("urlBackend") as String?) ?: "http://10.0.2.2:8080/"
+        //Para un teléfono por USB: adb reverse tcp:8090 tcp:8090 (la app prueba localhost sola, en modo Local)
+        val urlBackend = (project.findProperty("urlBackend") as String?) ?: "http://10.0.2.2:8090/"
         buildConfigField("String", "URL_BACKEND", "\"$urlBackend\"")
     }
 
