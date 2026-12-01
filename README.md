@@ -182,7 +182,7 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores 
 
 **3. Pruebas unitarias y cobertura**
 
-Son **283 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+Son **286 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
 
 Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
 
@@ -194,7 +194,7 @@ gradlew coberturaLogica          (Windows)
 - Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86.17 % (4075 de 4729)`** y la ruta del informe.
 - Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,17 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
 - Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (654) y *Lines* (4729). La cobertura de líneas es (4729 − 654) / 4729 = **86,17 %**, la misma que escribe la consola.
-- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (283 pruebas: 282 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (286 pruebas: 285 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
 - Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
 - `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
 
@@ -202,7 +202,7 @@ gradlew coberturaLogica          (Windows)
 | --- | --- |
 | `domain/` | Reglas de escaneo y de niveles |
 | `ui/` | ViewModels, estados y reglas de cada pantalla: sesión, registro, recuperación, escaneo, ranking, admin, cápsulas, notificaciones, temas y servidor |
-| `data/` | Progreso, puntajes, sincronización, segundo plano, reglas de avisos, Wikipedia y seguridad de los escaneos |
+| `data/` | Progreso, puntajes, sincronización, segundo plano, reglas de avisos, carga inicial de la base, Wikipedia y seguridad de los escaneos |
 | `data/remoto/` | Retrofit contra el backend con MockWebServer, `EstadoServidor`, `DireccionServidor` (modo Local) y `DetectorServidor` (búsqueda automática) |
 | `navigation/` | Pestañas de la barra inferior |
 

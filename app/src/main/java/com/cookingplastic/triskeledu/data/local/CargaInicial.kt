@@ -58,15 +58,17 @@ object CargaInicial : RoomDatabase.Callback() {
                     p.ubicacion.altitud, p.imagenUri, p.descubreMasUrl, p.codigoQr, p.capsulaId, p.activo.aNumero(), p.actualizadoEn)
             )
         }
-        //la ubicación del escaneo usa @Embedded(prefix = "escaneo_")
+        //la ubicación del escaneo usa @Embedded(prefix = "escaneo_"). escaneoSimulado (Room v4) es NOT NULL y, en una
+        //instalación nueva, la tabla no trae valor por defecto: sin esta columna la app se cerraba al abrir por primera vez
         DatosPrueba.progreso.forEach { g ->
             db.execSQL(
                 "INSERT INTO progreso_puntos (id, usuarioId, puntoId, escaneadoEn, escaneo_latitud, escaneo_longitud, escaneo_altitud, " +
-                        "puntosEscaneo, capsulaVistaEn, puntosCapsula, selfieUri, selfieEn, puntosSelfie, sincronizado) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "puntosEscaneo, capsulaVistaEn, puntosCapsula, selfieUri, selfieEn, puntosSelfie, sincronizado, " +
+                        "escaneoSimulado, escaneoPrecision, codigoQrLeido) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 arrayOf<Any?>(g.id, g.usuarioId, g.puntoId, g.escaneadoEn, g.escaneoUbicacion.latitud, g.escaneoUbicacion.longitud,
                     g.escaneoUbicacion.altitud, g.puntosEscaneo, g.capsulaVistaEn, g.puntosCapsula, g.selfieUri, g.selfieEn,
-                    g.puntosSelfie, g.sincronizado.aNumero())
+                    g.puntosSelfie, g.sincronizado.aNumero(), g.escaneoSimulado.aNumero(), g.escaneoPrecision, g.codigoQrLeido)
             )
         }
         DatosPrueba.comentarios.forEach { k ->
