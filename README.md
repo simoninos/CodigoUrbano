@@ -176,13 +176,13 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores 
 
 **Dirección del backend** (en *Iniciar sesión*, abajo: **"Servidor: …"**). **No se escribe ninguna IP.**
 - **Local** (encendido por defecto): el backend corre en el mismo computador. En el **emulador** funciona sin configurar nada (`10.0.2.2`). En un **teléfono por USB**: `adb reverse tcp:8090 tcp:8090` y Local usa `localhost`. La app prueba esas direcciones en los puertos 8090 y 8080 y se queda con la que responde.
-- **Automático** (Local apagado): con el **celular como punto de acceso** (así se hace la demo) o en el mismo Wi-Fi, la app busca sola el gateway en la red: revisa las direcciones de la red del teléfono y se queda con la que contesta en `/api/descubrimiento` como `codigourbano-gateway` (`DetectorServidor`). Primero prueba la última dirección que funcionó; si no responde, revisa la red (puede tardar hasta medio minuto). Si no lo encuentra, el aviso dice en qué red buscó y aparece el botón **Buscar de nuevo**. Lo que revisó queda en logcat: `adb logcat -s System.out | grep DetectorServidor`.
+- **Automático** (Local apagado): con el **celular como punto de acceso** (así se hace la demo) o en el mismo Wi-Fi, la app busca sola el gateway en la red: revisa las direcciones de la red del teléfono y se queda con la que contesta en `/api/descubrimiento` como `codigourbano-gateway` (`DetectorServidor`). Primero prueba la última dirección que funcionó; si no responde, revisa la red (puede tardar hasta medio minuto). Si no lo encuentra, el aviso dice en qué red buscó y aparece el botón **Buscar de nuevo**. La primera vez en un computador suele ser el firewall de Windows: en el backend, `demo\preparar-red.ps1` lo deja listo. Solo revisa la red del Wi-Fi o del punto de acceso, no la de datos móviles. Lo que revisó queda en logcat: `adb logcat -s System.out | grep DetectorServidor`.
 - La última dirección que funcionó y el modo quedan guardados. Al abrir el inicio de sesión se revisa: en Local, si la guardada no responde, se prueban las locales; en automático, si no responde (otra red u otra IP), la app vuelve a buscar sola. En automático no se usan `localhost` ni `10.0.2.2`, que solo sirven en Local.
 - El gateway del backend es `http` (sin certificado) y la IP la asigna el celular, por eso la app permite `http` (`res/xml/seguridad_red.xml`). Wikipedia, el mapa y los videos siguen yendo por `https`.
 
 **3. Pruebas unitarias y cobertura**
 
-Son **295 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+Son **296 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
 
 Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
 
@@ -191,10 +191,10 @@ gradlew coberturaLogica          (Windows)
 ./gradlew coberturaLogica        (Linux, macOS o Git Bash)
 ```
 
-- Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86.23 % (4094 de 4748)`** y la ruta del informe.
+- Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86.23 % (4096 de 4750)`** y la ruta del informe.
 - Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,23 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
-- Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (79 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (654) y *Lines* (4748). La cobertura de líneas es (4748 − 654) / 4748 = **86,23 %**, la misma que escribe la consola.
-- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (295 pruebas: 294 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
+- Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (79 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (654) y *Lines* (4750). La cobertura de líneas es (4750 − 654) / 4750 = **86,23 %**, la misma que escribe la consola.
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (296 pruebas: 295 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
 - Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
 - `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
 

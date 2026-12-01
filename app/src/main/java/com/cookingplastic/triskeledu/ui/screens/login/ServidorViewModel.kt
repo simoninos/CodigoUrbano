@@ -118,7 +118,8 @@ class ServidorViewModel(
 
     companion object {
         const val NO_ENCONTRADO = "No se encontró el servidor en esta red. Revisa que el computador esté conectado " +
-            "a la red del celular, que el backend esté encendido y que el firewall deje pasar el puerto 8090"
+            "a la red del celular y que el backend esté encendido. Si es la primera vez en este computador, ejecuta " +
+            "demo\\preparar-red.ps1 del backend (abre el firewall)"
         const val SIN_LOCAL = "El backend local no responde. Enciéndelo en este computador (docker compose up -d)"
 
         //sin la barra final, que no aporta al leerla

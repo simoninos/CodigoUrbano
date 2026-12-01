@@ -73,13 +73,21 @@ class DetectorServidor(
         //las redes revisadas, para el aviso: ["10.84.210.x"]
         fun redes(ips: List<String>): List<String> = prefijos(ips).map { "$it.x" }
 
+        //rmnet y ccmni son los datos móviles (Qualcomm y MediaTek); v4-/clat, el túnel IPv4 de la red móvil;
+        //tun e ipsec, las VPN. wlan, ap, swlan (punto de acceso), eth y rndis/usb (compartir por USB) sí se revisan
+        private val INTERFACES_MOVILES = listOf("rmnet", "ccmni", "pdp", "v4-", "clat", "dummy", "tun", "ipsec", "seth", "rev_rmnet")
+
+        fun esInterfazDeRedLocal(nombre: String?): Boolean =
+            nombre != null && INTERFACES_MOVILES.none { nombre.lowercase().startsWith(it) }
+
         //direcciones que solo sirven en modo Local: no se buscan ni se conservan en modo automático
         fun esLocal(url: HttpUrl): Boolean = url.host == "localhost" || url.host == "127.0.0.1" || url.host == "10.0.2.2"
 
-        //IPv4 privadas de las interfaces encendidas (wlan, punto de acceso, la del emulador); sin la de loopback
+        //IPv4 privadas de las interfaces encendidas (wlan, punto de acceso, la del emulador); sin la de loopback ni las
+        //de datos móviles, que también usan direcciones 10.x y solo alargaban la búsqueda
         fun ipv4Locales(): List<String> = runCatching {
             NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+                .filter { runCatching { it.isUp && !it.isLoopback && esInterfazDeRedLocal(it.name) }.getOrDefault(false) }
                 .flatMap { it.inetAddresses.toList() }
                 .filterIsInstance<Inet4Address>()
                 .filter { it.isSiteLocalAddress }

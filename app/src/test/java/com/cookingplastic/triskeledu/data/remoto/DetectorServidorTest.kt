@@ -58,6 +58,12 @@ class DetectorServidorTest {
     }
 
     @Test
+    fun interfaces_seRevisanWifiYPuntoDeAcceso_noLosDatosMoviles() {
+        listOf("wlan0", "swlan0", "ap0", "eth0", "rndis0").forEach { assertTrue(it, DetectorServidor.esInterfazDeRedLocal(it)) }
+        listOf("rmnet_data1", "ccmni0", "v4-rmnet_data1", "tun0", null).forEach { assertFalse("$it", DetectorServidor.esInterfazDeRedLocal(it)) }
+    }
+
+    @Test
     fun redes_yDireccionesLocales() {
         assertEquals(listOf("10.84.210.x", "192.168.43.x"), DetectorServidor.redes(listOf("10.84.210.55", "192.168.43.1", "10.84.210.9")))
         assertTrue(DetectorServidor.esLocal("http://localhost:8090/".toHttpUrl()))
