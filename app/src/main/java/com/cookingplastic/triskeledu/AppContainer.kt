@@ -80,14 +80,16 @@ class AppContainer(context: Context) {
     }
 
     //BKD-01: backend propio a través del API Gateway. La dirección de fábrica sale de BuildConfig
-    //(10.0.2.2 es el computador visto desde el emulador); en un teléfono se escribe en P01, "Servidor",
-    //con la IP que el punto de acceso del celular le dio al computador, y queda guardada
+    //(10.0.2.2 es el computador visto desde el emulador). En P01, "Servidor": Local o búsqueda automática en la
+    //red (DetectorServidor); la última dirección que funcionó y el modo quedan guardados
     private val preferenciasRed = context.getSharedPreferences("servidor", Context.MODE_PRIVATE)
     val direccionServidor: DireccionServidor by lazy {
         DireccionServidor(
             porDefecto = BuildConfig.URL_BACKEND,
             leer = { preferenciasRed.getString("url", null) },
-            guardar = { url -> preferenciasRed.edit().apply { if (url == null) remove("url") else putString("url", url) }.apply() }
+            guardar = { url -> preferenciasRed.edit().apply { if (url == null) remove("url") else putString("url", url) }.apply() },
+            leerModo = { preferenciasRed.getString("modo", null) },
+            guardarModo = { modo -> preferenciasRed.edit().apply { if (modo == null) remove("modo") else putString("modo", modo) }.apply() }
         )
     }
 

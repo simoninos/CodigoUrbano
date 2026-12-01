@@ -3,9 +3,8 @@ package com.cookingplastic.triskeledu.ui.screens.login
 sealed interface ServidorUiEvent {
     data object OnAbrir : ServidorUiEvent
     data object OnCerrar : ServidorUiEvent
-    data class OnTextoChange(val texto: String) : ServidorUiEvent
-    //valida, guarda y prueba la conexión con el gateway
-    data object OnGuardar : ServidorUiEvent
-    //vuelve a la dirección de fábrica (la del emulador)
-    data object OnRestablecer : ServidorUiEvent
+    //el interruptor "Local": encendido usa este computador; apagado busca el servidor en la red
+    data class OnLocalChange(val activo: Boolean) : ServidorUiEvent
+    //vuelve a buscar en la red (modo automático)
+    data object OnBuscar : ServidorUiEvent
 }

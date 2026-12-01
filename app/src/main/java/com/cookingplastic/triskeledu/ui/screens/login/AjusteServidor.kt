@@ -1,21 +1,19 @@
 package com.cookingplastic.triskeledu.ui.screens.login
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,7 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cookingplastic.triskeledu.ui.components.MensajeError
 import com.cookingplastic.triskeledu.ui.theme.TriskeleduTheme
 
-//P01: "Servidor: http://…" bajo el acceso rápido. Al tocarlo se escribe la IP del computador con el backend
+//P01: "Servidor: …" bajo el acceso rápido. Al tocarlo se elige entre Local y la búsqueda automática en la red
 @Composable
 fun AjusteServidor(viewModel: ServidorViewModel = viewModel(factory = ServidorViewModel.Factory)) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -34,7 +32,7 @@ fun AjusteServidor(viewModel: ServidorViewModel = viewModel(factory = ServidorVi
 fun AjusteServidorContent(estado: ServidorUiState, onEvent: (ServidorUiEvent) -> Unit) {
     TextButton(onClick = { onEvent(ServidorUiEvent.OnAbrir) }) {
         Text(
-            text = "Servidor: ${estado.actual}",
+            text = "Servidor: ${if (estado.modoLocal) "Local" else "automático"} · ${estado.actual}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -46,48 +44,42 @@ fun AjusteServidorContent(estado: ServidorUiState, onEvent: (ServidorUiEvent) ->
         title = { Text("Servidor") },
         text = {
             Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Local", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = estado.modoLocal,
+                        onCheckedChange = { onEvent(ServidorUiEvent.OnLocalChange(it)) },
+                        enabled = !estado.buscando
+                    )
+                }
                 Text(
-                    text = "La dirección del API Gateway. Con el celular como punto de acceso, escribe la IP del " +
-                        "computador en esa red (en el computador: ipconfig). Sin puerto se usa el 8080.",
+                    text = if (estado.modoLocal) {
+                        "El backend corre en este computador: emulador o teléfono por USB con adb reverse."
+                    } else {
+                        "La app busca sola el servidor en la red del celular. No hay que escribir ninguna dirección."
+                    },
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = estado.texto,
-                    onValueChange = { onEvent(ServidorUiEvent.OnTextoChange(it)) },
-                    label = { Text("Dirección") },
-                    placeholder = { Text("192.168.43.10") },
-                    singleLine = true,
-                    isError = estado.error != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onEvent(ServidorUiEvent.OnGuardar) })
-                )
-                MensajeError(mensaje = estado.error)
                 when {
-                    estado.probando -> Text("Probando la conexión…", style = MaterialTheme.typography.bodyMedium)
+                    estado.buscando -> Text(
+                        if (estado.modoLocal) "Probando el servidor local…" else "Buscando el servidor en la red…",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     estado.responde == true -> Text(
-                        "Guardado. El servidor responde",
+                        "Conectado a ${estado.actual}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    //se guardó igual, por si el backend se está encendiendo
-                    estado.responde == false -> MensajeError(
-                        mensaje = "Guardado, pero no responde. Revisa que el computador esté en la red del celular, " +
-                            "que el backend esté encendido y que el firewall deje pasar el puerto 8080"
-                    )
+                    else -> MensajeError(mensaje = estado.mensaje)
                 }
-                TextButton(onClick = { onEvent(ServidorUiEvent.OnRestablecer) }) {
-                    Text("Usar la del emulador (${estado.deFabrica})")
+                if (!estado.modoLocal && !estado.buscando) {
+                    TextButton(onClick = { onEvent(ServidorUiEvent.OnBuscar) }) { Text("Buscar de nuevo") }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onEvent(ServidorUiEvent.OnGuardar) }, enabled = !estado.probando) {
-                Text("Guardar y probar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { onEvent(ServidorUiEvent.OnCerrar) }) { Text("Cerrar") }
+            TextButton(onClick = { onEvent(ServidorUiEvent.OnCerrar) }) { Text("Listo") }
         }
     )
 }
@@ -99,8 +91,8 @@ private fun AjusteServidorPreview() {
         Surface {
             AjusteServidorContent(
                 estado = ServidorUiState(
-                    actual = "http://10.0.2.2:8080", deFabrica = "http://10.0.2.2:8080",
-                    dialogoAbierto = true, texto = "192.168.43.10", responde = true
+                    actual = "http://192.168.43.25:8090", deFabrica = "http://10.0.2.2:8080",
+                    modoLocal = false, dialogoAbierto = true, responde = true
                 ),
                 onEvent = {}
             )

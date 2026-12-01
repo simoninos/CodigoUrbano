@@ -1,7 +1,5 @@
 package com.cookingplastic.triskeledu.data.remoto
 
-import com.cookingplastic.triskeledu.ui.screens.login.ServidorUiEvent
-import com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -14,13 +12,12 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-//BKD-01: la dirección del gateway se escribe en la app (demo con el celular como punto de acceso)
+//BKD-01: la dirección del gateway que usa la app (Local o detectada en la red) y su normalización
 @OptIn(ExperimentalCoroutinesApi::class)
 class DireccionServidorTest {
 
@@ -87,42 +84,5 @@ class DireccionServidorTest {
         assertEquals("/actuator/health", servidor.takeRequest().path)
         servidor.shutdown()
         assertFalse(DireccionServidor.responde(url))
-    }
-
-    @Test
-    fun viewModel_validaGuardaYPrueba() = runTest {
-        val dir = direccion()
-        var probada: String? = null
-        val vm = ServidorViewModel(dir, probar = { probada = it.toString(); true })
-        assertEquals("http://10.0.2.2:8080", vm.estado.value.actual)
-
-        vm.onEvent(ServidorUiEvent.OnAbrir)
-        vm.onEvent(ServidorUiEvent.OnTextoChange("no es una ip"))
-        vm.onEvent(ServidorUiEvent.OnGuardar)
-        assertNotNull(vm.estado.value.error)
-        assertNull(guardada)
-
-        vm.onEvent(ServidorUiEvent.OnTextoChange("192.168.43.10"))
-        vm.onEvent(ServidorUiEvent.OnGuardar)
-        assertEquals("http://192.168.43.10:8080/", probada)
-        assertEquals(true, vm.estado.value.responde)
-        assertEquals("http://192.168.43.10:8080", vm.estado.value.actual)
-
-        vm.onEvent(ServidorUiEvent.OnRestablecer)
-        vm.onEvent(ServidorUiEvent.OnCerrar)
-        assertEquals("http://10.0.2.2:8080", vm.estado.value.actual)
-        assertFalse(vm.estado.value.dialogoAbierto)
-    }
-
-    @Test
-    fun viewModel_siNoResponde_igualQuedaGuardada() = runTest {
-        val dir = direccion()
-        val vm = ServidorViewModel(dir, probar = { false })
-
-        vm.onEvent(ServidorUiEvent.OnTextoChange("192.168.43.10:8080"))
-        vm.onEvent(ServidorUiEvent.OnGuardar)
-
-        assertEquals(false, vm.estado.value.responde)
-        assertEquals("http://192.168.43.10:8080/", guardada)
     }
 }
