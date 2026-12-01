@@ -2,7 +2,7 @@
 
 Aplicación Android para **Triskeledu SpA** que convierte el recorrido por Santiago Centro en un juego para aprender sobre inteligencia artificial. El usuario explora un mapa, se acerca a un lugar, escanea su código QR, ve una cápsula de video sobre IA, se toma una selfie y suma puntos que lo hacen subir de nivel y desbloquear temas.
 
-Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Duoc UC), Evaluación Parcial 4. Es un MVP académico: no se publica en Google Play y trabaja con datos ficticios. La app usa un **backend propio de microservicios en Spring Boot** con MySQL ([CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend), privado) y una **API externa** (Wikipedia). Room sigue siendo la base del teléfono, así que la app funciona también sin conexión.
+Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Duoc UC), Evaluación Parcial 4. Es un MVP académico: no se publica en Google Play y trabaja con datos ficticios. La app usa un **backend propio de microservicios en Spring Boot** con MySQL ([CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend), privado) y una **API externa** (Wikipedia). Room sigue siendo la base del teléfono, así que la app funciona también sin conexión. El backend incluye un registro de servicios **Eureka** (`eureka-server`, puerto 8761) y eventos con **Kafka** (escaneos de `ms-progreso` que escucha `ms-contenido`); qué hace cada uno y en qué archivos está, en la sección *Eureka y Kafka* del README del backend.
 
 ## Integrantes
 
@@ -37,8 +37,8 @@ Cada tema tiene versión Día y Noche. Si los puntos bajan (por ejemplo, cuando 
 - **Recuperar contraseña** con un código de 6 dígitos que llega como notificación local (vence a los 15 minutos y sirve una vez).
 - **Mapa** (OpenStreetMap) con la ubicación del usuario, el círculo de 100 m y un marcador por estado (bloqueado, desbloqueado, completado). Un lugar sin escanear a 100 m o menos **late con un halo** para indicar que se puede escanear. La tarjeta del usuario muestra su nivel y abre **Mi nivel** (niveles, temas y cuánto falta).
 - Sin permiso de ubicación o con el GPS apagado, el mapa y Escanear muestran **"Activa la ubicación para encontrar lugares"** con un botón que pide el permiso, abre los ajustes de la app (si se negó dos veces) o los del GPS.
-- **Escanear QR**: desbloquea solo a 100 m o menos (+10 y la celebración "Lugar encontrado"). Un código ajeno muestra "Este código no es de Aprendo IA"; un lugar inactivo o eliminado, "Este lugar no está disponible"; uno ya escaneado, "Ya descubriste este lugar" y abre su detalle sin sumar.
-- **Detalle del lugar**: esfera de avance, distancia, comentarios y las tres actividades:
+- **Escanear QR**: desbloquea solo a 100 m o menos (+10 y la celebración "Lugar encontrado"). Un código ajeno muestra "Este código no es de Aprendo IA"; un lugar inactivo o eliminado, "Este lugar no está disponible"; uno ya escaneado, "Ya descubriste este lugar" y abre su detalle sin sumar. Con una app de ubicación falsa no se escanea: "Tu ubicación parece simulada. Desactiva las apps de ubicación falsa para escanear".
+- **Detalle del lugar**: esfera de avance, distancia, comentarios y las tres actividades. La fila con el botón de volver queda fija arriba al bajar; "Escanea el QR del lugar" abre Escanear; mientras se ve el detalle no se marca ninguna pestaña de la barra inferior, y al tocar una pestaña se sale del detalle:
   - **Cápsula de video** (Media3): la primera vez va bloqueada (no se puede adelantar) y al llegar al final suma 50; después queda libre. Seis lugares tienen su video en Drive (necesitan internet); los demás, mientras no tengan enlace, se marcan vistas al tocarlas.
   - **Selfie** con la cámara frontal (+20).
 - **Mis descubrimientos**: la tarjeta "Mis puntos" con **Ver ranking ›**, "Lugares escaneados X de Y" y los cuadros QR, Cápsulas y Selfie. Cada vista lista lo desbloqueado y lo que falta por descubrir, que se puede abrir en el mapa.
@@ -54,14 +54,23 @@ Cada tema tiene versión Día y Noche. Si los puntos bajan (por ejemplo, cuando 
 
 ### Administrador
 - **Mis lugares (P07-Admin)**: lista con filtros por estado, interruptor para activar o desactivar y eliminación (solo si nadie lo ha escaneado).
-- **Crear y editar puntos** con foto, ubicación elegida en el mapa, cápsula asociada y QR generado al guardar (`TRISKEL-PI-NNN`), que se puede descargar.
+- **Crear y editar puntos** con foto, ubicación elegida en el mapa, cápsula asociada y QR generado al guardar, que se puede descargar. El QR que se imprime lleva la **firma del servidor** (`TRISKEL-PI-001.xxxxxxxxxxxxxxxx`): solo el administrador y el creador del punto lo reciben firmado, y sin la firma correcta el servidor no acepta el escaneo.
 - **Solicitudes de creador**: aprobar o rechazar desde la campana.
 - En el mapa ve también los puntos Sin cápsula e Inactivos.
 
 ### Sincronización con el servidor
-- Los escaneos y comentarios se guardan primero en el teléfono (Room) con `sincronizado = false`.
-- Al volver la red, **WorkManager** envía lo pendiente de la cuenta conectada a **ms-progreso**, que revalida cada escaneo (100 m o menos del lugar, sin duplicado y de un lugar activo) y cada comentario. Lo aceptado pasa a `sincronizado = true`.
+- **Iniciar sesión, comentar y editar** (puntos y cápsulas del administrador y del creador) **necesitan el servidor**. Sin conexión se muestra el mensaje y no se guarda nada en el teléfono. Una sesión que ya estaba abierta se mantiene.
+- Cuando se pierde la conexión aparece arriba la barra **"Sin conexión"**; la app revisa el servidor cada 10 segundos y la quita cuando vuelve.
+- Los **escaneos** sí se pueden hacer sin conexión: se guardan en el teléfono (Room) con `sincronizado = false`.
+- Al volver la red, **WorkManager** envía lo pendiente de la cuenta conectada a **ms-progreso**, que revalida cada escaneo: que el lugar exista y esté activo, que no esté repetido, que la ubicación no sea simulada, los 100 m, que no haya un salto imposible desde el escaneo anterior (más de 150 km/h), el QR firmado y la firma de la app. Lo aceptado pasa a `sincronizado = true`.
 - Si un escaneo no pasa, se quitan los puntos de ese lugar, llega la notificación **"No pudimos validar tu visita a [lugar]"** y el resto se mantiene.
+
+### Seguridad de los escaneos
+Los puntos se ganan en el teléfono, pero el que decide es el servidor. Cada escaneo lleva:
+- **GPS simulado** (SEG-01): Android marca la ubicación que viene de una app de ubicación falsa (`Location.isMock`). La app no escanea con ella, y el servidor rechaza el escaneo con `UBICACION_SIMULADA` si llega marcado.
+- **Reglas del servidor** (SEG-02): dos escaneos demasiado lejos en muy poco tiempo se rechazan (`VELOCIDAD_IMPOSIBLE`). La precisión siempre igual, la altitud en cero o muchos escaneos seguidos no se rechazan, pero el escaneo queda marcado como sospechoso para el administrador (`GET /api/escaneos/sospechosos`).
+- **QR firmado** (SEG-03): el código impreso trae una firma HMAC que solo conoce el servidor. Inventar `TRISKEL-PI-005` sin haber estado en el lugar ya no sirve (`QR_INVALIDO`).
+- **App verificada** (SEG-05): al iniciar sesión, la app crea una clave en el chip de seguridad del teléfono (**Key Attestation**) atada a un desafío del servidor. ms-usuarios revisa que la cadena termine en una raíz de Google, que la clave sea de esta app firmada con el certificado de la entrega y que el teléfono tenga el arranque verificado. Si pasa, la clave va en el token y la app firma con ella cada escaneo. Con `INTEGRIDAD_MODO=estricto` un escaneo sin esa firma se rechaza (`APP_NO_VERIFICADA`); con `registrar` (el valor de la demo, que también sirve en el emulador) se acepta y queda como sospechoso.
 
 ### API externa: Wikipedia
 - El detalle de cada lugar muestra un **resumen de Wikipedia** en español (Retrofit contra la API REST de Wikipedia). Si no hay internet o el artículo no existe, la sección no aparece y el resto del detalle funciona igual.
@@ -77,12 +86,13 @@ El backend está en su propio repositorio: [CodigoUrbano-backend](https://github
 | `ms-contenido` | 8082 | `triskeledu_contenido` | Puntos de interés y cápsulas (CRUD del administrador y del creador) |
 | `ms-progreso` | 8083 | `triskeledu_progreso` | Escaneos, comentarios y ranking |
 
-**Endpoints que usa la app** (todos con `Authorization: Bearer <token>`, salvo registro e inicio de sesión):
+**Endpoints que usa la app** (todos con `Authorization: Bearer <token>`, salvo registro, desafío e inicio de sesión):
 
 | Método y ruta | Uso en la app |
 | --- | --- |
 | `POST /api/auth/registro` | Registro (P02) |
-| `POST /api/auth/login` | Inicio de sesión (P01) |
+| `GET /api/auth/desafio` | Desafío para la clave del teléfono (Key Attestation), antes de iniciar sesión |
+| `POST /api/auth/login` | Inicio de sesión (P01), con el desafío y la cadena de certificados |
 | `GET /api/solicitudes` · `POST /api/solicitudes/{id}/aprobar` · `POST /api/solicitudes/{id}/rechazar` | Solicitudes de creador (P22) |
 | `GET /api/puntos` · `POST /api/puntos` · `PUT /api/puntos/{id}` · `PATCH /api/puntos/{id}/activo` · `DELETE /api/puntos/{id}` | CRUD de puntos del administrador |
 | `PUT /api/puntos/{id}/capsula` | El creador asocia su cápsula a un punto |
@@ -93,7 +103,8 @@ El backend está en su propio repositorio: [CodigoUrbano-backend](https://github
 Cómo se integra (`data/remoto/`):
 - `BackendApi` es la interfaz de Retrofit y `ClienteBackend` agrega el token a cada petición. Un 401 con sesión cierra la sesión (EXC-07); sin conexión se muestra "No hay conexión con el servidor. Intenta más tarde" (EXC-06).
 - Los repositorios `…ConBackend` envuelven a los de Room: **escriben primero en el servidor** y, si acepta, guardan en Room lo que devolvió. Si el servidor rechaza (por ejemplo, eliminar un lugar que ya tiene escaneos), se muestra su mensaje y el teléfono no cambia.
-- Al iniciar sesión se traen del servidor los puntos y cápsulas actuales. Sin servidor, el inicio de sesión usa la copia del teléfono y el ranking se calcula con Room.
+- Al iniciar sesión se traen del servidor los puntos y cápsulas actuales. Sin servidor no se inicia sesión ("Necesitas conexión para iniciar sesión"); con la sesión ya abierta, el ranking se calcula con Room.
+- `EstadoServidor` sabe si el servidor responde: lo informa cada petición y lo revisa cada 10 segundos. Con eso se muestra la barra "Sin conexión" y se bloquea editar.
 
 ## Usuarios de prueba
 
@@ -152,7 +163,7 @@ Mientras un lugar quede en `null`, su cápsula funciona sin video (RN-35). Si se
 
 **1. Encender el backend**
 
-En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los cinco contenedores (MySQL, los tres microservicios y el gateway), espera a que respondan y muestra la IP del computador. Para comprobarlo: `http://localhost:8080/actuator/health` debe responder `UP`. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
+En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores (MySQL, Eureka, Kafka, los tres microservicios y el gateway) y espera a que respondan. Para comprobarlo: `http://localhost:8090/actuator/health` (8080 en la rama de seguridad del backend) debe responder `UP`, y `http://localhost:8761` muestra en Eureka los servicios registrados. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
 
 **2. Ejecutar la app**
 1. Clonar el repositorio:
@@ -163,18 +174,42 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los cinco contene
 3. Elegir el emulador o el teléfono y presionar **Run ▶** (configuración `app`).
 4. Aceptar los permisos de **ubicación**, **cámara** y **notificaciones** cuando la app los pida.
 
-**Dirección del backend** (en *Iniciar sesión*, abajo: **"Servidor: …"**)
-- En el **emulador** no hay que configurar nada: la dirección de fábrica es `http://10.0.2.2:8080`, que es el computador visto desde el emulador.
-- En un **teléfono, con el celular como punto de acceso** (así se hace la demo): conecta el computador a la red del celular, toca **"Servidor: …"**, escribe la IP del computador en esa red (la muestra `iniciar-todo.ps1`, o `ipconfig`) y toca **Guardar y probar**. Debe decir "El servidor responde". La dirección queda guardada y cada petición la usa, sin reinstalar la app.
+**Dirección del backend** (en *Iniciar sesión*, abajo: **"Servidor: …"**). **No se escribe ninguna IP.**
+- **Local** (encendido por defecto): el backend corre en el mismo computador. En el **emulador** funciona sin configurar nada (`10.0.2.2`). En un **teléfono por USB**: `adb reverse tcp:8090 tcp:8090` y Local usa `localhost`. La app prueba esas direcciones en los puertos 8090 y 8080 y se queda con la que responde.
+- **Automático** (Local apagado): con el **celular como punto de acceso** (así se hace la demo) o en el mismo Wi-Fi, la app busca sola el gateway en la red: revisa las direcciones de la red del teléfono y se queda con la que contesta en `/api/descubrimiento` como `codigourbano-gateway` (`DetectorServidor`). Tarda unos segundos. Si no lo encuentra, muestra el aviso y el botón **Buscar de nuevo**.
+- La última dirección que funcionó y el modo quedan guardados. En automático, si al abrir el inicio de sesión la dirección guardada ya no responde (otra red u otra IP), la app vuelve a buscar sola.
 - El gateway del backend es `http` (sin certificado) y la IP la asigna el celular, por eso la app permite `http` (`res/xml/seguridad_red.xml`). Wikipedia, el mapa y los videos siguen yendo por `https`.
 
-**3. Pruebas unitarias**
+**3. Pruebas unitarias y cobertura**
 
-`./gradlew test` (en Windows, `gradlew test`). Son **226 pruebas** con JUnit, MockK y MockWebServer. `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido. El informe de cobertura de la lógica (sin pantallas) se genera con `gradlew coberturaLogica`, en `app/build/reports/jacoco/coberturaLogica/html/index.html`. Hoy cubre el **86,1 % de las líneas**.
+Son **283 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+
+Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
+
+```
+gradlew coberturaLogica          (Windows)
+./gradlew coberturaLogica        (Linux, macOS o Git Bash)
+```
+
+- Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86.17 % (4075 de 4729)`** y la ruta del informe.
+- Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,17 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
+- Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (654) y *Lines* (4729). La cobertura de líneas es (4729 − 654) / 4729 = **86,17 %**, la misma que escribe la consola.
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (283 pruebas: 282 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
+- Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
+- `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
+
+| Carpeta de pruebas | Qué cubre |
+| --- | --- |
+| `domain/` | Reglas de escaneo y de niveles |
+| `ui/` | ViewModels, estados y reglas de cada pantalla: sesión, registro, recuperación, escaneo, ranking, admin, cápsulas, notificaciones, temas y servidor |
+| `data/` | Progreso, puntajes, sincronización, segundo plano, reglas de avisos, Wikipedia y seguridad de los escaneos |
+| `data/remoto/` | Retrofit contra el backend con MockWebServer, `EstadoServidor`, `DireccionServidor` (modo Local) y `DetectorServidor` (búsqueda automática) |
+| `navigation/` | Pestañas de la barra inferior |
 
 **En el emulador**
 - Fija la ubicación en Santiago: *Extended Controls (⋯) → Location*, por ejemplo en La Moneda (-33.44294, -70.65388). A menos de 100 m de un lugar sin escanear, su marcador late.
-- Para probar la sincronización: activa el modo avión, escanea un lugar y desactiva el modo avión; WorkManager lo envía solo.
+- Para probar la sincronización: activa el modo avión, escanea un lugar y desactiva el modo avión; WorkManager lo envía solo. Arriba se ve la barra "Sin conexión" mientras no hay red.
+- Los QR impresos con una versión anterior no traen firma: hay que **volver a descargarlos** desde la edición del punto (administrador).
 - Para probar el rechazo (EXC-08): entra con `explorador_demo` con internet.
 
 ## APK release firmado (RNF-08)
@@ -257,7 +292,8 @@ app/src/main/java/com/cookingplastic/triskeledu/
 ```
 
 ### Persistencia local
-- **Room (SQLite)**, versión 3, guarda usuarios, sesión, preferencias, puntos, cápsulas, progreso, comentarios, notificaciones y códigos de recuperación.
+- **Room (SQLite)**, versión 4, guarda usuarios, sesión, preferencias, puntos, cápsulas, progreso, comentarios, notificaciones y códigos de recuperación.
+- De la versión 3 a la 4 se agregan tres columnas al progreso (ubicación simulada, precisión y QR leído) con una **migración** (`MIGRACION_3_4`): al actualizar la app no se pierden la sesión ni los escaneos que esperan sincronizarse.
 - La primera vez que se abre la app, `CargaInicial` llena la base con `DatosPrueba`.
 - `AppContainer` crea la base y los repositorios una sola vez; cada ViewModel los recibe con su fábrica.
 
