@@ -2,7 +2,7 @@
 
 Aplicación Android para **Triskeledu SpA** que convierte el recorrido por Santiago Centro en un juego para aprender sobre inteligencia artificial. El usuario explora un mapa, se acerca a un lugar, escanea su código QR, ve una cápsula de video sobre IA, se toma una selfie y suma puntos que lo hacen subir de nivel y desbloquear temas.
 
-Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Duoc UC), Evaluación Parcial 4. Es un MVP académico: no se publica en Google Play y trabaja con datos ficticios. La app usa un **backend propio de microservicios en Spring Boot** con MySQL ([CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend), privado) y una **API externa** (Wikipedia). Room sigue siendo la base del teléfono, así que la app funciona también sin conexión.
+Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Duoc UC), Evaluación Parcial 4. Es un MVP académico: no se publica en Google Play y trabaja con datos ficticios. La app usa un **backend propio de microservicios en Spring Boot** con MySQL ([CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend), privado) y una **API externa** (Wikipedia). Room sigue siendo la base del teléfono, así que la app funciona también sin conexión. El backend incluye un registro de servicios **Eureka** (`eureka-server`, puerto 8761) y eventos con **Kafka** (escaneos de `ms-progreso` que escucha `ms-contenido`); qué hace cada uno y en qué archivos está, en la sección *Eureka y Kafka* del README del backend.
 
 ## Integrantes
 
@@ -163,7 +163,7 @@ Mientras un lugar quede en `null`, su cápsula funciona sin video (RN-35). Si se
 
 **1. Encender el backend**
 
-En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores (MySQL, Eureka, Kafka, los tres microservicios y el gateway) y espera a que respondan. Para comprobarlo: `http://localhost:8090/actuator/health` debe responder `UP`, y `http://localhost:8761` muestra en Eureka los servicios registrados. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
+En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores (MySQL, Eureka, Kafka, los tres microservicios y el gateway) y espera a que respondan. Para comprobarlo: `http://localhost:8090/actuator/health` (8080 en la rama de seguridad del backend) debe responder `UP`, y `http://localhost:8761` muestra en Eureka los servicios registrados. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
 
 **2. Ejecutar la app**
 1. Clonar el repositorio:
@@ -182,7 +182,7 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores 
 
 **3. Pruebas unitarias y cobertura**
 
-Son **277 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+Son **283 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
 
 Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
 
@@ -191,16 +191,18 @@ gradlew coberturaLogica          (Windows)
 ./gradlew coberturaLogica        (Linux, macOS o Git Bash)
 ```
 
-- Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
-- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html`.
+- Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86.17 % (4075 de 4729)`** y la ruta del informe.
+- Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,17 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
+- Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (654) y *Lines* (4729). La cobertura de líneas es (4729 − 654) / 4729 = **86,17 %**, la misma que escribe la consola.
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (283 pruebas: 282 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
 - Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
 - `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
 
 | Carpeta de pruebas | Qué cubre |
 | --- | --- |
 | `domain/` | Reglas de escaneo y de niveles |
-| `ui/` | ViewModels y reglas de cada pantalla: sesión, registro, recuperación, escaneo, ranking, admin, cápsulas, notificaciones, temas y servidor |
-| `data/` | Progreso, puntajes, sincronización, segundo plano, Wikipedia y seguridad de los escaneos |
+| `ui/` | ViewModels, estados y reglas de cada pantalla: sesión, registro, recuperación, escaneo, ranking, admin, cápsulas, notificaciones, temas y servidor |
+| `data/` | Progreso, puntajes, sincronización, segundo plano, reglas de avisos, Wikipedia y seguridad de los escaneos |
 | `data/remoto/` | Retrofit contra el backend con MockWebServer, `EstadoServidor`, `DireccionServidor` (modo Local) y `DetectorServidor` (búsqueda automática) |
 | `navigation/` | Pestañas de la barra inferior |
 
