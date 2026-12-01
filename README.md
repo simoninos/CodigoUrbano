@@ -2,7 +2,9 @@
 
 Aplicación Android para **Triskeledu SpA** que convierte el recorrido por Santiago Centro en un juego para aprender sobre inteligencia artificial. El usuario explora un mapa, se acerca a un lugar, escanea su código QR, ve una cápsula de video sobre IA, se toma una selfie y suma puntos que lo hacen subir de nivel y desbloquear temas.
 
-Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Duoc UC), Evaluación Parcial 4. Es un MVP académico: no se publica en Google Play y trabaja con datos ficticios. La app usa un **backend propio de microservicios en Spring Boot** con MySQL ([CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend), privado) y una **API externa** (Wikipedia). Room sigue siendo la base del teléfono, así que la app funciona también sin conexión. El backend incluye un registro de servicios **Eureka** (`eureka-server`, puerto 8761) y eventos con **Kafka** (escaneos de `ms-progreso` que escucha `ms-contenido`); qué hace cada uno y en qué archivos está, en la sección *Eureka y Kafka* del README del backend.
+Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Duoc UC), Evaluación Parcial 4. Es un MVP académico: no se publica en Google Play y trabaja con datos ficticios. La app usa un **backend propio de microservicios en Spring Boot** con MySQL ([CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend)) y una **API externa** (Wikipedia). Room sigue siendo la base del teléfono, así que la app funciona también sin conexión. El backend incluye un registro de servicios **Eureka** (`eureka-server`, puerto 8761) y eventos con **Kafka** (escaneos de `ms-progreso` que escucha `ms-contenido`); qué hace cada uno y en qué archivos está, en la sección *Eureka y Kafka* del README del backend.
+
+**Tablero del equipo (Trello):** https://trello.com/b/uyjUXnCq/aprendo-ia-jugando-en-santiago-dsy1105. Se armó en diciembre de 2026 a partir del historial de git y de los pull requests.
 
 ## Integrantes
 
@@ -75,13 +77,53 @@ Los puntos se ganan en el teléfono, pero el que decide es el servidor. Cada esc
 ### API externa: Wikipedia
 - El detalle de cada lugar muestra un **resumen de Wikipedia** en español (Retrofit contra la API REST de Wikipedia). Si no hay internet o el artículo no existe, la sección no aparece y el resto del detalle funciona igual.
 
+## Retrofit
+
+Retrofit convierte una interfaz de Kotlin en llamadas HTTP: cada función lleva su ruta (`@GET`, `@POST`…) y Gson pasa el JSON a clases. La app lo usa para dos cosas:
+
+| Uso | Interfaz | Se crea en | La usa |
+| --- | --- | --- | --- |
+| **Backend propio**, por el API Gateway (puerto 8090) | `data/remoto/BackendApi.kt` | `ClienteBackend.crear()` en `data/remoto/ClienteBackend.kt` | Los repositorios `…ConBackend` y `RetrofitServidorApi` (sincronización) |
+| **API externa**: Wikipedia | `data/externo/WikipediaApi.kt` | `RetrofitWikipediaRepository` en `data/externo/WikipediaRepository.kt` | El detalle del lugar |
+
+```kotlin
+// BackendApi.kt: la llamada
+@POST("api/auth/login")
+suspend fun iniciarSesion(@Body cuerpo: LoginDto): SesionDto
+
+// ClienteBackend.kt: cómo se crea
+Retrofit.Builder()
+    .baseUrl(urlBase)
+    .client(http)                                          // OkHttp con los interceptores
+    .addConverterFactory(GsonConverterFactory.create())    // JSON <-> clases Dto
+    .build()
+    .create(BackendApi::class.java)
+```
+
+Camino de un dato: `Pantalla → ViewModel → Repositorio …ConBackend → BackendApi (Retrofit) → API Gateway → microservicio → MySQL`.
+
+| Pieza | Archivo (en `app/src/main/java/com/cookingplastic/triskeledu/`) |
+| --- | --- |
+| Rutas del backend | `data/remoto/BackendApi.kt` |
+| Clases del JSON | `data/remoto/BackendDtos.kt` |
+| Cliente, token y errores (401, 503, sin conexión) | `data/remoto/ClienteBackend.kt` (`InterceptorToken`, `llamar`) |
+| Dirección del servidor sin escribir la IP | `data/remoto/DireccionServidor.kt` y `DetectorServidor.kt` |
+| Barra "Sin conexión" | `data/remoto/EstadoServidor.kt` |
+| Repositorios que llaman al backend | `data/remoto/UsuariosConBackend.kt`, `ContenidoConBackend.kt` y `SolicitudesYRankingConBackend.kt` |
+| Sincronización | `data/remoto/RetrofitServidorApi.kt` |
+| Wikipedia | `data/externo/WikipediaApi.kt` y `WikipediaRepository.kt` |
+| Dónde se arma todo | `AppContainer.kt` |
+| Dependencias (Retrofit 2.11.0, OkHttp 4.12.0) | `gradle/libs.versions.toml` y `app/build.gradle.kts` |
+
+Pruebas: `BackendHttpTest` (rutas, JSON y errores contra un servidor de mentira), `RepositoriosConBackendTest`, `WikipediaRepositoryTest` e `IntegracionBackendTest` (contra el backend real).
+
 ## Backend (microservicios)
 
-El backend está en su propio repositorio: [CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend). La app habla **solo con el API Gateway** (puerto 8080), que reenvía cada ruta al microservicio que corresponde. Cada microservicio tiene su propia base de datos MySQL, y **todo corre en Docker**: un contenedor por servicio, más MySQL y el gateway.
+El backend está en su propio repositorio: [CodigoUrbano-backend](https://github.com/simoninos/CodigoUrbano-backend). La app habla **solo con el API Gateway** (puerto 8090), que reenvía cada ruta al microservicio que corresponde. Cada microservicio tiene su propia base de datos MySQL, y **todo corre en Docker**: un contenedor por servicio, más MySQL y el gateway.
 
 | Microservicio | Puerto | Base de datos | Qué hace |
 | --- | --- | --- | --- |
-| `api-gateway` | 8080 | — | Entrada única; responde 503 si un servicio está caído |
+| `api-gateway` | 8090 | — | Entrada única; responde 503 si un servicio está caído |
 | `ms-usuarios` | 8081 | `triskeledu_usuarios` | Registro, inicio de sesión (token JWT), perfil y solicitudes de creador |
 | `ms-contenido` | 8082 | `triskeledu_contenido` | Puntos de interés y cápsulas (CRUD del administrador y del creador) |
 | `ms-progreso` | 8083 | `triskeledu_progreso` | Escaneos, comentarios y ranking |
@@ -163,7 +205,7 @@ Mientras un lugar quede en `null`, su cápsula funciona sin video (RN-35). Si se
 
 **1. Encender el backend**
 
-En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores (MySQL, Eureka, Kafka, los tres microservicios y el gateway) y espera a que respondan. Para comprobarlo: `http://localhost:8090/actuator/health` (8080 en la rama de seguridad del backend) debe responder `UP`, y `http://localhost:8761` muestra en Eureka los servicios registrados. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
+En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores (MySQL, Eureka, Kafka, los tres microservicios y el gateway) y espera a que respondan. Para comprobarlo: `http://localhost:8090/actuator/health` debe responder `UP`, y `http://localhost:8761` muestra en Eureka los servicios registrados. La guía de la demostración en vivo está en `demo/GUIA-DEMO.md` de ese repositorio.
 
 **2. Ejecutar la app**
 1. Clonar el repositorio:
@@ -175,14 +217,14 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores 
 4. Aceptar los permisos de **ubicación**, **cámara** y **notificaciones** cuando la app los pida.
 
 **Dirección del backend** (en *Iniciar sesión*, abajo: **"Servidor: …"**). **No se escribe ninguna IP.**
-- **Local** (encendido por defecto): el backend corre en el mismo computador. En el **emulador** funciona sin configurar nada (`10.0.2.2`). En un **teléfono por USB**: `adb reverse tcp:8090 tcp:8090` y Local usa `localhost`. La app prueba esas direcciones en los puertos 8090 y 8080 y se queda con la que responde.
+- **Local** (encendido por defecto): el backend corre en el mismo computador. En el **emulador** funciona sin configurar nada (`10.0.2.2`). En un **teléfono por USB**: `adb reverse tcp:8090 tcp:8090` y Local usa `localhost`. Al abrir el inicio de sesión, la app prueba sola esas direcciones en los puertos 8090 y 8080 y se queda con la que responde: no hay que tocar el interruptor.
 - **Automático** (Local apagado): con el **celular como punto de acceso** (así se hace la demo) o en el mismo Wi-Fi, la app busca sola el gateway en la red: revisa las direcciones de la red del teléfono y se queda con la que contesta en `/api/descubrimiento` como `codigourbano-gateway` (`DetectorServidor`). Tarda unos segundos. Si no lo encuentra, muestra el aviso y el botón **Buscar de nuevo**.
 - La última dirección que funcionó y el modo quedan guardados. En automático, si al abrir el inicio de sesión la dirección guardada ya no responde (otra red u otra IP), la app vuelve a buscar sola.
 - El gateway del backend es `http` (sin certificado) y la IP la asigna el celular, por eso la app permite `http` (`res/xml/seguridad_red.xml`). Wikipedia, el mapa y los videos siguen yendo por `https`.
 
 **3. Pruebas unitarias y cobertura**
 
-Son **283 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+Son **287 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
 
 Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
 
@@ -191,10 +233,10 @@ gradlew coberturaLogica          (Windows)
 ./gradlew coberturaLogica        (Linux, macOS o Git Bash)
 ```
 
-- Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86.17 % (4075 de 4729)`** y la ruta del informe.
-- Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,17 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
-- Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (654) y *Lines* (4729). La cobertura de líneas es (4729 − 654) / 4729 = **86,17 %**, la misma que escribe la consola.
-- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (283 pruebas: 282 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
+- Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86,27 % (4085 de 4735)`** y la ruta del informe.
+- Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,27 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
+- Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (650) y *Lines* (4735). La cobertura de líneas es (4735 − 650) / 4735 = **86,27 %**, la misma que escribe la consola.
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (287 pruebas: 286 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
 - Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
 - `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
 
@@ -216,32 +258,56 @@ gradlew coberturaLogica          (Windows)
 
 El almacén de claves está en **`almacen-claves/triskeledu.jks`**, en el repositorio, porque la pauta lo pide. Las contraseñas **nunca se suben**: `keystore.properties` está en `.gitignore`.
 
-1. El almacén se creó una vez en Android Studio (*Build → Generate Signed App Bundle or APK → APK → Create new…*) con el alias `aprendoia` y una validez de 25 años.
-2. Copiar `keystore.properties.ejemplo` como `keystore.properties`, en la raíz del proyecto, y escribir las contraseñas:
+### Paso a paso en Android Studio
+
+El almacén se creó una vez con *Create new…* (alias `aprendoia`, validez de 25 años) y queda en `almacen-claves/triskeledu.jks`.
+
+**1.** *Build → Generate Signed App Bundle or APK…* y elegir **APK**.
+
+![Elegir APK](docs/capturas/firma-1-tipo-apk.png)
+
+**2.** Elegir el almacén `almacen-claves/triskeledu.jks`, el alias `aprendoia` y escribir las contraseñas.
+
+![Almacén de claves y alias](docs/capturas/firma-2-almacen-claves.png)
+
+**3.** Elegir la variante **release** y *Create*.
+
+![Variante release](docs/capturas/firma-3-variante-release.png)
+
+**4.** El APK queda en `app/release/app-release.apk`. En la misma foto se ve el almacén en `almacen-claves/`.
+
+![Carpeta del APK y del almacén](docs/capturas/firma-4-carpeta-apk.png)
+
+**5.** Android Studio avisa que el APK firmado se generó.
+
+![Aviso de APK generado](docs/capturas/firma-5-apk-generado.png)
+
+**6.** `apksigner verify` confirma la firma (esquema v2) y el certificado de `triskeledu.jks` (DN y huella SHA-256).
+
+![APK firmado verificado con apksigner](docs/capturas/apk-firmado.png)
+
+El almacén, la plantilla de `keystore.properties` (sin las contraseñas reales) y la configuración de firma en `app/build.gradle.kts`:
+
+![Almacén de claves .jks y configuración de firma](docs/capturas/almacen-claves-jks.png)
+
+### Desde la consola
+
+1. Copiar `keystore.properties.ejemplo` como `keystore.properties`, en la raíz del proyecto, y escribir las contraseñas:
    ```
    storeFile=almacen-claves/triskeledu.jks
    storePassword=...
    keyAlias=aprendoia
    keyPassword=...
    ```
-3. Generar el APK: `./gradlew :app:assembleRelease` (en Windows, `gradlew :app:assembleRelease`).
-4. El APK queda en `app/build/outputs/apk/release/app-release.apk`. Se instala con `adb install app-release.apk` o copiándolo al teléfono.
+2. Generar el APK: `./gradlew :app:assembleRelease` (en Windows, `gradlew :app:assembleRelease`). Queda en `app/build/outputs/apk/release/app-release.apk`.
 
 Sin `keystore.properties`, `assembleRelease` genera un APK sin firmar (`app-release-unsigned.apk`), que Android no deja instalar.
 
 Con `keystore.properties`, el build **debug** también se firma con `triskeledu.jks`: así *Run* desde Android Studio se instala encima del APK firmado sin pedir desinstalarlo, y no se pierden la sesión ni la dirección del **Servidor**.
 
-**Descarga:** el APK firmado está adjunto a la versión [`EP4-Entrega`](https://github.com/simoninos/CodigoUrbano/releases/tag/EP4-Entrega) (*Releases*), generado desde ese mismo commit. No se guarda en el código para no inflar el repositorio con un binario de 40 MB.
+### Dónde está el APK firmado
 
-### Capturas del APK firmado y del .jks
-
-`apksigner` confirma la firma (esquema v2) y el certificado del almacén `triskeledu.jks` (DN y huella SHA-256):
-
-![APK firmado verificado con apksigner](docs/capturas/apk-firmado.png)
-
-El almacén en `almacen-claves/`, la plantilla de `keystore.properties` (sin las contraseñas reales) y la configuración de firma en `app/build.gradle.kts`:
-
-![Almacén de claves .jks y configuración de firma](docs/capturas/almacen-claves-jks.png)
+En el repositorio: **[`app/release/app-release.apk`](app/release/app-release.apk)**. Se instala con `adb install app/release/app-release.apk` o copiándolo al teléfono. El de la entrega anterior sigue en la versión [`EP4-Entrega`](https://github.com/simoninos/CodigoUrbano/releases/tag/EP4-Entrega).
 
 ## Arquitectura
 

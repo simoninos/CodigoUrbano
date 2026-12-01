@@ -43,7 +43,7 @@ class ServidorViewModel(
         viewModelScope.launch {
             direccion.modoLocal.collect { local -> _estado.update { it.copy(modoLocal = local) } }
         }
-        if (!direccion.modoLocal.value) revisarAutomatico()
+        if (direccion.modoLocal.value) revisarLocal() else revisarAutomatico()
     }
 
     fun onEvent(evento: ServidorUiEvent) {
@@ -59,7 +59,19 @@ class ServidorViewModel(
     }
 
     //prueba a la vez las direcciones locales y usa la primera de la lista que responda
-    private fun activarLocal() = lanzar {
+    private fun activarLocal() = lanzar { elegirLocal() }
+
+    //al abrir en Local: si la dirección guardada (o la de fábrica) no responde, se prueban las demás locales sin
+    //tocar el interruptor. Así un teléfono por USB con adb reverse llega solo a localhost
+    private fun revisarLocal() = lanzar {
+        if (probar(direccion.actual.value)) {
+            _estado.update { it.copy(responde = true, mensaje = null) }
+        } else {
+            elegirLocal()
+        }
+    }
+
+    private suspend fun elegirLocal() {
         val candidatas = DireccionServidor.candidatosLocales(direccion.deFabrica)
         val respuestas = coroutineScope { candidatas.map { async { probar(it) } }.awaitAll() }
         val elegida = candidatas.zip(respuestas).firstOrNull { it.second }?.first

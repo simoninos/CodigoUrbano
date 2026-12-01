@@ -15,7 +15,9 @@ import com.cookingplastic.triskeledu.ui.screens.ranking.PeriodoRanking
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -24,8 +26,6 @@ import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Test
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.UUID
 
 //Prueba de integración: la misma pila de la app (Retrofit, UsuariosConBackend, PuntosConBackend y
@@ -34,19 +34,25 @@ import java.util.UUID
 class IntegracionBackendTest {
 
     companion object {
-        private const val GATEWAY = "http://localhost:8080/"
+        //el gateway que contesta /api/descubrimiento en este computador (8090 o 8080): un puerto abierto no basta,
+        //porque puede ser de otro programa
+        private lateinit var gateway: String
 
         @JvmStatic
         @BeforeClass
         fun soloConElBackendEncendido() {
-            val encendido = runCatching { Socket().use { it.connect(InetSocketAddress("localhost", 8080), 300) } }.isSuccess
-            assumeTrue("El backend no está encendido: se salta la prueba de integración", encendido)
+            val encontrado = runBlocking {
+                DireccionServidor.PUERTOS_GATEWAY.map { "http://localhost:$it/".toHttpUrl() }
+                    .firstOrNull { DetectorServidor.esGatewayCodigoUrbano(it) }
+            }
+            assumeTrue("El backend no está encendido: se salta la prueba de integración", encontrado != null)
+            gateway = encontrado.toString()
         }
     }
 
     //la sesión que guardaría Room: el interceptor lee el token de aquí
     private var sesion: Sesion? = null
-    private val api = ClienteBackend.crear(GATEWAY, token = { sesion?.token }, alVencer = { sesion = null })
+    private val api = ClienteBackend.crear(gateway, token = { sesion?.token }, alVencer = { sesion = null })
     private val dao = mockk<UsuarioDao>(relaxed = true).also { d ->
         coEvery { d.guardarSesion(any()) } answers { sesion = firstArg() }
     }
@@ -54,6 +60,11 @@ class IntegracionBackendTest {
 
     @Test
     fun registro_login_crud_escaneos_y_ranking_contraElBackendReal() = runTest {
+        // 0) SEG-03: el QR impreso lleva la firma del servidor; solo el administrador (y el creador) lo recibe firmado
+        val moneda = DatosPrueba.PUNTO_LA_MONEDA
+        assertNotNull(usuarios.iniciarSesion("admin@ejemplo.cl", "Demo1234"))
+        val qrImpreso = api.puntos().first { it.id == moneda.id }.codigoQr
+
         // 1) BKD-02: registro en ms-usuarios; el teléfono manda su UUID y el servidor lo respeta
         val nombre = "integ_" + UUID.randomUUID().toString().take(6)
         val nuevo = usuarios.registrar(nombre, "$nombre@ejemplo.cl", "Demo1234", "1.1")
@@ -63,9 +74,12 @@ class IntegracionBackendTest {
         assertNotNull(sesion?.token)
 
         // 2) EXC-08: escaneos sincronizados en ms-progreso, que pregunta la ubicación a ms-contenido
-        val moneda = DatosPrueba.PUNTO_LA_MONEDA
         val servidorApi = RetrofitServidorApi(api)
-        val cerca = ProgresoPunto(usuarioId = nuevo.id, puntoId = moneda.id, escaneoUbicacion = DatosPrueba.UBICACION_CERCA_LA_MONEDA)
+        val sinFirma = ProgresoPunto(usuarioId = nuevo.id, puntoId = moneda.id, escaneoUbicacion = DatosPrueba.UBICACION_CERCA_LA_MONEDA,
+            codigoQrLeido = moneda.codigoQr)
+        assertEquals(MotivoRechazo.QR_INVALIDO, servidorApi.confirmarEscaneos(nuevo.id, listOf(sinFirma)).single().motivo)
+        val cerca = ProgresoPunto(usuarioId = nuevo.id, puntoId = moneda.id, escaneoUbicacion = DatosPrueba.UBICACION_CERCA_LA_MONEDA,
+            codigoQrLeido = qrImpreso)
         val lejos = ProgresoPunto(usuarioId = nuevo.id, puntoId = DatosPrueba.puntos.first { it.activo && it.id != moneda.id }.id,
             escaneoUbicacion = Ubicacion(-33.40, -70.55, 0.0))
         val respuestas = servidorApi.confirmarEscaneos(nuevo.id, listOf(cerca, lejos))

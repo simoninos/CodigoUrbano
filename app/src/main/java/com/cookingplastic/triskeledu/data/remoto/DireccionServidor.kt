@@ -62,7 +62,7 @@ class DireccionServidor(
     }
 
     companion object {
-        const val PUERTO_GATEWAY = 8080
+        const val PUERTO_GATEWAY = 8090
         //el gateway del backend escucha en el 8090; el 8080 queda por las versiones anteriores
         val PUERTOS_GATEWAY = listOf(8090, 8080)
         const val MODO_LOCAL = "local"

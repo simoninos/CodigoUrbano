@@ -46,6 +46,25 @@ class ServidorViewModelTest {
     }
 
     @Test
+    fun alAbrir_enLocal_siLaDeFabricaNoResponde_usaLocalhost_sinTocarElInterruptor() {
+        val vm = ServidorViewModel(direccion(), probar = { it.host == "localhost" && it.port == 8090 }, detectar = { null })
+
+        assertTrue(vm.estado.value.modoLocal)
+        assertEquals("http://localhost:8090", vm.estado.value.actual)
+        assertEquals(true, vm.estado.value.responde)
+        assertEquals("http://localhost:8090/", url)
+    }
+
+    @Test
+    fun alAbrir_enLocal_sinBackend_avisa_yQuedaLaDeFabrica() {
+        val vm = ServidorViewModel(direccion(), probar = { false }, detectar = { null })
+
+        assertEquals("http://10.0.2.2:8080", vm.estado.value.actual)
+        assertEquals(false, vm.estado.value.responde)
+        assertEquals(ServidorViewModel.SIN_LOCAL, vm.estado.value.mensaje)
+    }
+
+    @Test
     fun abrirYCerrarElDialogo() {
         val vm = ServidorViewModel(direccion(), probar = { true }, detectar = { null })
 

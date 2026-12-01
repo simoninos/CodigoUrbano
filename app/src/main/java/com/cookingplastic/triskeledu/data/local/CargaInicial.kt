@@ -62,11 +62,11 @@ object CargaInicial : RoomDatabase.Callback() {
         DatosPrueba.progreso.forEach { g ->
             db.execSQL(
                 "INSERT INTO progreso_puntos (id, usuarioId, puntoId, escaneadoEn, escaneo_latitud, escaneo_longitud, escaneo_altitud, " +
-                        "puntosEscaneo, capsulaVistaEn, puntosCapsula, selfieUri, selfieEn, puntosSelfie, sincronizado) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "puntosEscaneo, capsulaVistaEn, puntosCapsula, selfieUri, selfieEn, puntosSelfie, sincronizado, " +
+                        "escaneoSimulado, escaneoPrecision, codigoQrLeido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 arrayOf<Any?>(g.id, g.usuarioId, g.puntoId, g.escaneadoEn, g.escaneoUbicacion.latitud, g.escaneoUbicacion.longitud,
                     g.escaneoUbicacion.altitud, g.puntosEscaneo, g.capsulaVistaEn, g.puntosCapsula, g.selfieUri, g.selfieEn,
-                    g.puntosSelfie, g.sincronizado.aNumero())
+                    g.puntosSelfie, g.sincronizado.aNumero(), g.escaneoSimulado.aNumero(), g.escaneoPrecision, g.codigoQrLeido)
             )
         }
         DatosPrueba.comentarios.forEach { k ->

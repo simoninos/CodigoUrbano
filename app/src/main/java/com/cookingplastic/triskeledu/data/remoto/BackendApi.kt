@@ -10,7 +10,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-//Backend propio (BKD-01): todas las rutas pasan por el API Gateway (puerto 8080), que las reenvía
+//Backend propio (BKD-01): todas las rutas pasan por el API Gateway (puerto 8090), que las reenvía
 //a ms-usuarios, ms-contenido o ms-progreso. El token va en la cabecera Authorization (ClienteBackend)
 interface BackendApi {
 
