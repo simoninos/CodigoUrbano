@@ -20,13 +20,16 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
 //P01, "Servidor": ya no se escribe ninguna IP. "Local" usa el backend del mismo computador (emulador o adb reverse);
-//al apagarlo, la app busca sola el gateway en la red del celular. En modo automático, si la dirección guardada ya no
-//responde al abrir el Login (otra red, otra IP), se vuelve a buscar
+//al apagarlo, la app busca sola el gateway en la red del celular. Al abrir el Login se revisa la dirección guardada:
+//si ya no responde, en Local se prueban las direcciones locales y en automático se vuelve a buscar en la red
 class ServidorViewModel(
     private val direccion: DireccionServidor,
     //se pueden reemplazar en las pruebas; en la app preguntan al gateway
     private val probar: suspend (HttpUrl) -> Boolean = { DireccionServidor.responde(it) },
-    private val detectar: suspend () -> HttpUrl? = { DetectorServidor().buscar() }
+    //recibe la última dirección que funcionó en la red (se prueba primero)
+    private val detectar: suspend (HttpUrl?) -> HttpUrl? = { DetectorServidor().buscar(it) },
+    //las redes del teléfono, para decir en el aviso dónde se buscó
+    private val redes: () -> List<String> = { DetectorServidor.redes(DetectorServidor.ipv4Locales()) }
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(
@@ -43,7 +46,7 @@ class ServidorViewModel(
         viewModelScope.launch {
             direccion.modoLocal.collect { local -> _estado.update { it.copy(modoLocal = local) } }
         }
-        if (!direccion.modoLocal.value) revisarAutomatico()
+        if (direccion.modoLocal.value) revisarLocal() else revisarAutomatico()
     }
 
     fun onEvent(evento: ServidorUiEvent) {
@@ -58,31 +61,46 @@ class ServidorViewModel(
         }
     }
 
-    //prueba a la vez las direcciones locales y usa la primera de la lista que responda
-    private fun activarLocal() = lanzar {
-        val candidatas = DireccionServidor.candidatosLocales(direccion.deFabrica)
-        val respuestas = coroutineScope { candidatas.map { async { probar(it) } }.awaitAll() }
-        val elegida = candidatas.zip(respuestas).firstOrNull { it.second }?.first
-        //sin respuesta queda la de fábrica: el backend puede estar encendiéndose
-        direccion.usarLocal(elegida ?: direccion.deFabrica)
-        _estado.update { it.copy(responde = elegida != null, mensaje = if (elegida == null) SIN_LOCAL else null) }
-    }
+    private fun activarLocal() = lanzar { elegirLocal(sinRespuesta = direccion.deFabrica) }
 
-    private fun buscar() = lanzar {
-        val encontrada = detectar()
-        if (encontrada != null) direccion.usarDetectada(encontrada)
-        _estado.update { it.copy(responde = encontrada != null, mensaje = if (encontrada == null) NO_ENCONTRADO else null) }
-    }
-
-    //la última encontrada se usa mientras responda; si no, se busca de nuevo sin preguntar
-    private fun revisarAutomatico() = lanzar {
+    //al abrir en Local: la guardada se usa mientras responda (teléfono por USB: localhost con adb reverse). Si no,
+    //se eligen de nuevo las locales; sin respuesta se conserva la guardada, por si el backend se está encendiendo
+    private fun revisarLocal() = lanzar {
         if (probar(direccion.actual.value)) {
             _estado.update { it.copy(responde = true, mensaje = null) }
         } else {
-            val encontrada = detectar()
-            if (encontrada != null) direccion.usarDetectada(encontrada)
-            _estado.update { it.copy(responde = encontrada != null, mensaje = if (encontrada == null) NO_ENCONTRADO else null) }
+            elegirLocal(sinRespuesta = direccion.actual.value)
         }
+    }
+
+    //prueba a la vez las direcciones locales y usa la primera de la lista que responda
+    private suspend fun elegirLocal(sinRespuesta: HttpUrl) {
+        val candidatas = DireccionServidor.candidatosLocales(direccion.deFabrica)
+        val respuestas = coroutineScope { candidatas.map { async { probar(it) } }.awaitAll() }
+        val elegida = candidatas.zip(respuestas).firstOrNull { it.second }?.first
+        direccion.usarLocal(elegida ?: sinRespuesta)
+        _estado.update { it.copy(responde = elegida != null, mensaje = if (elegida == null) SIN_LOCAL else null) }
+    }
+
+    private fun buscar() = lanzar { buscarEnLaRed() }
+
+    //la última encontrada en la red se usa mientras responda; si no, se busca de nuevo sin preguntar.
+    //localhost o 10.0.2.2 no cuentan aquí: solo sirven en modo Local (cable USB o emulador)
+    private fun revisarAutomatico() = lanzar {
+        val actual = direccion.actual.value
+        if (!DetectorServidor.esLocal(actual) && probar(actual)) {
+            _estado.update { it.copy(responde = true, mensaje = null) }
+        } else {
+            buscarEnLaRed()
+        }
+    }
+
+    private suspend fun buscarEnLaRed() {
+        val anterior = direccion.actual.value.takeUnless { DetectorServidor.esLocal(it) }
+        val encontrada = detectar(anterior)
+        if (encontrada != null) direccion.usarDetectada(encontrada)
+        val aviso = if (encontrada != null) null else redes().let { r -> if (r.isEmpty()) NO_ENCONTRADO else "$NO_ENCONTRADO (se buscó en ${r.joinToString()})" }
+        _estado.update { it.copy(responde = encontrada != null, mensaje = aviso) }
     }
 
     //una búsqueda a la vez: cambiar el interruptor cancela la anterior

@@ -23,12 +23,24 @@ class DetectorServidor(
     private val ipsLocales: () -> List<String> = ::ipv4Locales,
     private val esServidor: suspend (HttpUrl) -> Boolean = { esGatewayCodigoUrbano(it) },
     private val puertos: List<Int> = DireccionServidor.PUERTOS_GATEWAY,
-    private val simultaneas: Int = 64
+    //pocas a la vez: muchas conexiones juntas saturan el Wi-Fi y el gateway no alcanza a contestar
+    private val simultaneas: Int = 24,
+    //en el teléfono queda en logcat (filtro: DetectorServidor), para saber qué se revisó si no lo encuentra
+    private val registrar: (String) -> Unit = { println("DetectorServidor: $it") }
 ) {
 
+    //Primero la última dirección que funcionó (si no es local); después cada vecino de la red.
     //null si no hay gateway en ninguna de las redes del teléfono
-    suspend fun buscar(): HttpUrl? = withContext(Dispatchers.IO) {
-        primeroQueResponda(candidatos(ipsLocales(), puertos))
+    suspend fun buscar(preferida: HttpUrl? = null): HttpUrl? = withContext(Dispatchers.IO) {
+        val ips = ipsLocales()
+        registrar("IP del teléfono: $ips")
+        if (preferida != null && !esLocal(preferida) && esServidor(preferida)) {
+            registrar("responde la última dirección: $preferida")
+            return@withContext preferida
+        }
+        val urls = candidatos(ips, puertos)
+        registrar("revisando ${urls.size} direcciones en ${redes(ips)}")
+        primeroQueResponda(urls).also { registrar(if (it == null) "no se encontró el gateway" else "gateway encontrado: $it") }
     }
 
     //pregunta a varios a la vez y se queda con el primero que conteste; al encontrarlo se dejan de lanzar preguntas
@@ -43,16 +55,26 @@ class DetectorServidor(
         //lo que devuelve el gateway en "servicio": así no se confunde con otro equipo que tenga el 8090 abierto
         const val NOMBRE_GATEWAY = "codigourbano-gateway"
 
-        //Por cada IPv4 a.b.c.d del teléfono, sus vecinos a.b.c.1 a a.b.c.254 (menos la propia) en cada puerto.
-        //Una red /24 es la del punto de acceso de Android y la de casi todos los Wi-Fi
+        //Por cada IPv4 a.b.c.d del teléfono, sus vecinos a.b.c.1 a a.b.c.254 (menos la propia). Primero todos en el
+        //primer puerto (8090, el del gateway) y después en el siguiente. Una red /24 es la del punto de acceso de
+        //Android y la de casi todos los Wi-Fi
         fun candidatos(ips: List<String>, puertos: List<Int>): List<HttpUrl> {
             val propias = ips.toSet()
-            return ips.mapNotNull { ip -> ip.split('.').takeIf { it.size == 4 }?.take(3)?.joinToString(".") }
-                .distinct()
+            val anfitriones = prefijos(ips)
                 .flatMap { red -> (1..254).map { "$red.$it" } }
                 .filterNot { it in propias }
-                .flatMap { anfitrion -> puertos.mapNotNull { "http://$anfitrion:$it/".toHttpUrlOrNull() } }
+            return puertos.flatMap { puerto -> anfitriones.mapNotNull { "http://$it:$puerto/".toHttpUrlOrNull() } }
         }
+
+        //"10.84.210.55" -> "10.84.210"
+        private fun prefijos(ips: List<String>) =
+            ips.mapNotNull { ip -> ip.split('.').takeIf { it.size == 4 }?.take(3)?.joinToString(".") }.distinct()
+
+        //las redes revisadas, para el aviso: ["10.84.210.x"]
+        fun redes(ips: List<String>): List<String> = prefijos(ips).map { "$it.x" }
+
+        //direcciones que solo sirven en modo Local: no se buscan ni se conservan en modo automático
+        fun esLocal(url: HttpUrl): Boolean = url.host == "localhost" || url.host == "127.0.0.1" || url.host == "10.0.2.2"
 
         //IPv4 privadas de las interfaces encendidas (wlan, punto de acceso, la del emulador); sin la de loopback
         fun ipv4Locales(): List<String> = runCatching {
@@ -73,9 +95,9 @@ class DetectorServidor(
                 }.getOrDefault(false)
             }
 
-        //tiempos cortos: en una red local quien no contesta en medio segundo no es el gateway
+        //el Wi-Fi puede tardar en encontrar al computador la primera vez: se le da 1,5 s para conectar
         private val clienteDescubrimiento by lazy {
-            OkHttpClient.Builder().connectTimeout(500, TimeUnit.MILLISECONDS).readTimeout(1500, TimeUnit.MILLISECONDS).build()
+            OkHttpClient.Builder().connectTimeout(1500, TimeUnit.MILLISECONDS).readTimeout(2500, TimeUnit.MILLISECONDS).build()
         }
     }
 }

@@ -16,14 +16,53 @@ class DetectorServidorTest {
     private val puertos = listOf(8090, 8080)
 
     @Test
-    fun candidatos_sonLosVecinosDeLaRed_enLosDosPuertos_sinLaPropia() {
+    fun candidatos_sonLosVecinosDeLaRed_primeroTodosEn8090_sinLaPropia() {
         val urls = DetectorServidor.candidatos(listOf("192.168.43.20"), puertos)
 
         assertEquals(253 * 2, urls.size)
         assertEquals("http://192.168.43.1:8090/", urls.first().toString())
-        assertEquals("http://192.168.43.1:8080/", urls[1].toString())
+        assertEquals("http://192.168.43.2:8090/", urls[1].toString())
+        assertTrue(urls.take(253).all { it.port == 8090 })
         assertTrue(urls.none { it.host == "192.168.43.20" })
         assertEquals("http://192.168.43.254:8080/", urls.last().toString())
+    }
+
+    @Test
+    fun buscar_laUltimaDireccionResponde_noRevisaLaRed() = runTest {
+        var preguntas = 0
+        val ultima = "http://10.84.210.248:8090/".toHttpUrl()
+        val detector = DetectorServidor(ipsLocales = { listOf("10.84.210.55") }, esServidor = { preguntas++; it == ultima },
+            registrar = {})
+
+        assertEquals(ultima, detector.buscar(ultima))
+        assertEquals(1, preguntas)
+    }
+
+    @Test
+    fun buscar_laUltimaEsLocal_seIgnora_yRevisaLaRed() = runTest {
+        val preguntadas = mutableListOf<String>()
+        val detector = DetectorServidor(ipsLocales = { listOf("10.84.210.55") },
+            esServidor = { preguntadas += it.host; it.host == "10.84.210.248" }, registrar = {})
+
+        assertEquals("10.84.210.248", detector.buscar("http://localhost:8090/".toHttpUrl())?.host)
+        assertTrue("localhost" !in preguntadas)
+    }
+
+    @Test
+    fun registra_loQueReviso() = runTest {
+        val registro = mutableListOf<String>()
+        DetectorServidor(ipsLocales = { listOf("10.84.210.55") }, esServidor = { false }, registrar = { registro += it }).buscar()
+
+        assertTrue(registro.any { "506 direcciones en [10.84.210.x]" in it })
+        assertTrue(registro.last().contains("no se encontró"))
+    }
+
+    @Test
+    fun redes_yDireccionesLocales() {
+        assertEquals(listOf("10.84.210.x", "192.168.43.x"), DetectorServidor.redes(listOf("10.84.210.55", "192.168.43.1", "10.84.210.9")))
+        assertTrue(DetectorServidor.esLocal("http://localhost:8090/".toHttpUrl()))
+        assertTrue(DetectorServidor.esLocal("http://10.0.2.2:8080/".toHttpUrl()))
+        assertFalse(DetectorServidor.esLocal("http://10.84.210.248:8090/".toHttpUrl()))
     }
 
     @Test

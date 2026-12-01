@@ -46,6 +46,27 @@ class ServidorViewModelTest {
     }
 
     @Test
+    fun alAbrir_enLocal_siLaDeFabricaNoResponde_eligeLocalhostDelUsb() {
+        //teléfono por USB con adb reverse tcp:8090: 10.0.2.2 no existe, localhost:8090 sí
+        val vm = ServidorViewModel(direccion(), probar = { it.host == "localhost" && it.port == 8090 }, detectar = { null })
+
+        assertTrue(vm.estado.value.modoLocal)
+        assertEquals("http://localhost:8090", vm.estado.value.actual)
+        assertEquals(true, vm.estado.value.responde)
+        assertEquals("http://localhost:8090/", url)
+    }
+
+    @Test
+    fun alAbrir_enLocal_sinBackend_conservaLaGuardada_yAvisa() {
+        url = "http://localhost:8090/"
+        val vm = ServidorViewModel(direccion(), probar = { false }, detectar = { null })
+
+        assertEquals("http://localhost:8090", vm.estado.value.actual)
+        assertEquals(false, vm.estado.value.responde)
+        assertEquals(ServidorViewModel.SIN_LOCAL, vm.estado.value.mensaje)
+    }
+
+    @Test
     fun abrirYCerrarElDialogo() {
         val vm = ServidorViewModel(direccion(), probar = { true }, detectar = { null })
 
@@ -76,7 +97,7 @@ class ServidorViewModelTest {
         vm.onEvent(ServidorUiEvent.OnLocalChange(false))
 
         assertEquals(false, vm.estado.value.responde)
-        assertEquals(ServidorViewModel.NO_ENCONTRADO, vm.estado.value.mensaje)
+        assertTrue(vm.estado.value.mensaje!!.startsWith(ServidorViewModel.NO_ENCONTRADO))
         assertFalse(vm.estado.value.modoLocal)
         assertEquals("http://10.0.2.2:8080", vm.estado.value.actual)
     }
@@ -165,7 +186,7 @@ class ServidorViewModelTest {
         val vm = ServidorViewModel(direccion(), probar = { false }, detectar = { null })
 
         assertEquals(false, vm.estado.value.responde)
-        assertEquals(ServidorViewModel.NO_ENCONTRADO, vm.estado.value.mensaje)
+        assertTrue(vm.estado.value.mensaje!!.startsWith(ServidorViewModel.NO_ENCONTRADO))
     }
 
     @Test
@@ -180,6 +201,37 @@ class ServidorViewModelTest {
 
         assertTrue(vm.estado.value.modoLocal)
         assertEquals("http://10.0.2.2:8080", vm.estado.value.actual)
+    }
+
+    @Test
+    fun enAutomatico_conLocalhostGuardado_buscaEnLaRed_sinUsarLocalhost() {
+        //venía de Local con adb reverse: aunque localhost responda, en automático hay que buscar en la red
+        modo = DireccionServidor.MODO_AUTO
+        url = "http://localhost:8090/"
+        var anterior: HttpUrl? = detectada
+        val vm = ServidorViewModel(direccion(), probar = { true }, detectar = { anterior = it; detectada })
+
+        assertNull(anterior)
+        assertEquals("http://192.168.43.25:8090", vm.estado.value.actual)
+    }
+
+    @Test
+    fun buscar_pasaLaUltimaDireccionDeLaRed_paraProbarlaPrimero() {
+        modo = DireccionServidor.MODO_AUTO
+        url = "http://192.168.43.99:8090/"
+        var anterior: HttpUrl? = null
+        ServidorViewModel(direccion(), probar = { false }, detectar = { anterior = it; detectada })
+
+        assertEquals("http://192.168.43.99:8090/", anterior.toString())
+    }
+
+    @Test
+    fun aviso_diceEnQueRedSeBusco() {
+        val vm = ServidorViewModel(direccion(), probar = { true }, detectar = { null }, redes = { listOf("10.84.210.x") })
+
+        vm.onEvent(ServidorUiEvent.OnLocalChange(false))
+
+        assertEquals("${ServidorViewModel.NO_ENCONTRADO} (se buscó en 10.84.210.x)", vm.estado.value.mensaje)
     }
 
     @Test

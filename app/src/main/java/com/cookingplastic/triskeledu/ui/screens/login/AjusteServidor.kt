@@ -63,7 +63,7 @@ fun AjusteServidorContent(estado: ServidorUiState, onEvent: (ServidorUiEvent) ->
                 Spacer(modifier = Modifier.height(12.dp))
                 when {
                     estado.buscando -> Text(
-                        if (estado.modoLocal) "Probando el servidor local…" else "Buscando el servidor en la red…",
+                        if (estado.modoLocal) "Probando el servidor local…" else "Buscando el servidor en la red… (puede tardar hasta medio minuto)",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     estado.responde == true -> Text(
