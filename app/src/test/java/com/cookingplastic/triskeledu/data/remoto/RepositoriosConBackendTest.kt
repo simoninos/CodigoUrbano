@@ -78,17 +78,26 @@ class RepositoriosConBackendTest {
     }
 
     @Test
-    fun login_sinServidor_noEntraAunqueElTelefonoTengaLaCopia_EXC06() = runTest {
+    fun login_sinServidor_entraConLaCopiaDelTelefono_sinToken_EXC06() = runTest {
         coEvery { api.iniciarSesion(any()) } throws ConnectException("apagado")
         val dao = mockk<UsuarioDao>(relaxed = true)
         val repo = UsuariosConBackend(FakeUsuarioRepository(), dao, api)
 
-        try {
-            repo.iniciarSesion(DatosPrueba.USUARIO_CAMILA.correo, DatosPrueba.CLAVE_DE_PRUEBA)
-            fail("sin servidor no debía entrar")
-        } catch (e: SinServidor) {
-            assertEquals("No hay conexión con el servidor. Necesitas conexión para iniciar sesión", e.message)
-        }
+        val usuario = repo.iniciarSesion(DatosPrueba.USUARIO_CAMILA.correo, DatosPrueba.CLAVE_DE_PRUEBA)
+
+        assertEquals(DatosPrueba.USUARIO_CAMILA.id, usuario?.id)
+        //la sesión la guarda el repositorio local; aquí no se guarda ninguna con token
+        coVerify(exactly = 0) { dao.guardarSesion(any()) }
+    }
+
+    @Test
+    fun login_sinServidor_conClaveMalaOCuentaDesconocida_noEntra_EXC06() = runTest {
+        coEvery { api.iniciarSesion(any()) } throws ConnectException("apagado")
+        val dao = mockk<UsuarioDao>(relaxed = true)
+        val repo = UsuariosConBackend(FakeUsuarioRepository(), dao, api)
+
+        assertNull(repo.iniciarSesion(DatosPrueba.USUARIO_CAMILA.correo, "mala"))
+        assertNull(repo.iniciarSesion("nadie@ejemplo.cl", DatosPrueba.CLAVE_DE_PRUEBA))
         coVerify(exactly = 0) { dao.guardarSesion(any()) }
     }
 

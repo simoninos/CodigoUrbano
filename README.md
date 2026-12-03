@@ -61,7 +61,8 @@ Cada tema tiene versión Día y Noche. Si los puntos bajan (por ejemplo, cuando 
 - En el mapa ve también los puntos Sin cápsula e Inactivos.
 
 ### Sincronización con el servidor
-- **Iniciar sesión, comentar y editar** (puntos y cápsulas del administrador y del creador) **necesitan el servidor**. Sin conexión se muestra el mensaje y no se guarda nada en el teléfono. Una sesión que ya estaba abierta se mantiene.
+- **Iniciar sesión** funciona sin servidor con las cuentas que ya están en el teléfono (las de prueba y las que entraron antes). Esa sesión no tiene token: para sincronizar o usar lo que exige el servidor hay que cerrar sesión y entrar de nuevo con conexión.
+- **Registrarse, comentar y editar** (puntos y cápsulas del administrador y del creador) **necesitan el servidor**. Sin conexión se muestra el mensaje y no se guarda nada en el teléfono. Una sesión que ya estaba abierta se mantiene.
 - Cuando se pierde la conexión aparece arriba la barra **"Sin conexión"**; la app revisa el servidor cada 10 segundos y la quita cuando vuelve.
 - Los **escaneos** sí se pueden hacer sin conexión: se guardan en el teléfono (Room) con `sincronizado = false`.
 - Al volver la red, **WorkManager** envía lo pendiente de la cuenta conectada a **ms-progreso**, que revalida cada escaneo: que el lugar exista y esté activo, que no esté repetido, que la ubicación no sea simulada, los 100 m, que no haya un salto imposible desde el escaneo anterior (más de 150 km/h), el QR firmado y la firma de la app. Lo aceptado pasa a `sincronizado = true`.
@@ -145,7 +146,7 @@ El backend está en su propio repositorio: [CodigoUrbano-backend](https://github
 Cómo se integra (`data/remoto/`):
 - `BackendApi` es la interfaz de Retrofit y `ClienteBackend` agrega el token a cada petición. Un 401 con sesión cierra la sesión (EXC-07); sin conexión se muestra "No hay conexión con el servidor. Intenta más tarde" (EXC-06).
 - Los repositorios `…ConBackend` envuelven a los de Room: **escriben primero en el servidor** y, si acepta, guardan en Room lo que devolvió. Si el servidor rechaza (por ejemplo, eliminar un lugar que ya tiene escaneos), se muestra su mensaje y el teléfono no cambia.
-- Al iniciar sesión se traen del servidor los puntos y cápsulas actuales. Sin servidor no se inicia sesión ("Necesitas conexión para iniciar sesión"); con la sesión ya abierta, el ranking se calcula con Room.
+- Al iniciar sesión se traen del servidor los puntos y cápsulas actuales. Sin servidor se inicia sesión con la copia del teléfono, sin token, y el ranking se calcula con Room.
 - `EstadoServidor` sabe si el servidor responde: lo informa cada petición y lo revisa cada 10 segundos. Con eso se muestra la barra "Sin conexión" y se bloquea editar.
 
 ## Usuarios de prueba
@@ -224,7 +225,7 @@ En el repositorio del backend, `demo\iniciar-todo.ps1` levanta los contenedores 
 
 **3. Pruebas unitarias y cobertura**
 
-Son **287 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
+Son **288 pruebas unitarias** de la app Android (JUnit 4, MockK, MockWebServer y `kotlinx-coroutines-test`), en `app/src/test/java/com/cookingplastic/triskeledu/`. Se ejecutan en la JVM, sin emulador.
 
 Un solo comando corre todas las pruebas y genera el informe HTML de cobertura (JaCoCo), desde la raíz del proyecto:
 
@@ -236,7 +237,7 @@ gradlew coberturaLogica          (Windows)
 - Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86,27 % (4085 de 4735)`** y la ruta del informe.
 - Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,27 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
 - Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (650) y *Lines* (4735). La cobertura de líneas es (4735 − 650) / 4735 = **86,27 %**, la misma que escribe la consola.
-- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (287 pruebas: 286 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
+- Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (288 pruebas: 287 pasan y `IntegracionBackendTest` se omite si el backend está apagado).
 - Solo las pruebas, sin cobertura: `gradlew test`. En Android Studio: clic derecho en `app/src/test` → *Run 'Tests in…'*.
 - `IntegracionBackendTest` prueba la app contra el backend real y **se salta sola** si el gateway no está encendido.
 
