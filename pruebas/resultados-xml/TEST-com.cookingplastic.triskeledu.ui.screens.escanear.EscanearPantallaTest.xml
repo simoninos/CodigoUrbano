@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:41.970Z" hostname="SIMONINOS" time="0.88">
+  <properties/>
+  <testcase name="sinSenalDeGps_seMuestraElEstado" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.055"/>
+  <testcase name="previa_siLaCapsulaNoExiste_muestraElError" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.008"/>
+  <testcase name="unQrQueNoEsDelJuego_yElPermisoDeCamara" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.14"/>
+  <testcase name="previa_unVideoDeMasDe3Minutos_noPublica_RN26" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.004"/>
+  <testcase name="unLugarQueYaTenia_seAbreSinSumar_EXC04" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.126"/>
+  <testcase name="previa_conElVideoListo_publica" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.003"/>
+  <testcase name="gpsApagado_muestraElEstado_yNoEscanea" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.019"/>
+  <testcase name="previa_sinQueCargueElVideo_noPublica" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.002"/>
+  <testcase name="lejos_seRechaza_yEscanearOtroLimpiaLaPantalla_RN04" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.136"/>
+  <testcase name="sinPermisoDeUbicacion_noSeEscanea_EXC01" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.11"/>
+  <testcase name="siFallaLaBase_seMuestraUnMensaje_yLaAppSigue" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.166"/>
+  <testcase name="aMenosDe100m_desbloqueaElLugar_ySuma10Puntos" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearPantallaTest" time="0.109"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

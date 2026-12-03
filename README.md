@@ -235,7 +235,7 @@ gradlew coberturaLogica          (Windows)
 ```
 
 - Al terminar, el comando escribe en la consola **`Cobertura de líneas: 86,27 % (4085 de 4735)`** y la ruta del informe.
-- Copia ya generada en el repositorio (se abre al clonar, sin compilar): [`docs/informes/cobertura/index.html`](docs/informes/cobertura/index.html) y el resultado de cada prueba en [`docs/informes/pruebas/index.html`](docs/informes/pruebas/index.html).
+- **Ya ejecutadas, en la carpeta [`pruebas/`](pruebas/LEEME.md)** (se abren al clonar, sin compilar): 288 de 288 pasan. Cobertura en [`pruebas/cobertura/html/index.html`](pruebas/cobertura/html/index.html) y cada prueba en [`pruebas/resultados-html/index.html`](pruebas/resultados-html/index.html).
 - Informe de cobertura: `app/build/reports/jacoco/coberturaLogica/html/index.html` (abrirlo en el navegador). Cubre el **86,27 % de las líneas** de la lógica (ViewModels, reglas, validaciones, repositorios y conexión con el backend). La tarea deja fuera lo que no se prueba con pruebas unitarias: pantallas Compose, tema, navegación y código generado por Room (lista en `app/build.gradle.kts`, `excluidosCobertura`).
 - Cómo leer el informe: JaCoCo muestra en porcentaje las **instrucciones** (78 %) y las **ramas** (71 %); las **líneas** las muestra como dos números en la fila *Total*: *Missed* (650) y *Lines* (4735). La cobertura de líneas es (4735 − 650) / 4735 = **86,27 %**, la misma que escribe la consola.
 - Resultado de cada prueba: `app/build/reports/tests/testDebugUnitTest/index.html` (288 pruebas: 287 pasan y `IntegracionBackendTest` se omite si el backend está apagado).

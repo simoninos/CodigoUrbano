@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:29.688Z" hostname="SIMONINOS" time="0.007">
+  <properties/>
+  <testcase name="conModoAutoGuardado_parteEnAutomatico" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.003"/>
+  <testcase name="candidatosLocales_primeroLaDeFabrica_despuesEmuladorYLocalhost_enLosDosPuertos" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.001"/>
+  <testcase name="usarLocal_vuelveALaDeFabrica" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.0"/>
+  <testcase name="sinNadaGuardado_parteEnLocal" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.0"/>
+  <testcase name="usarDetectada_guardaLaDireccionYElModo_yLaRecuerdaAlReabrir" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.0"/>
+  <testcase name="desactivarLocal_cambiaElModo_peroNoLaDireccion" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.001"/>
+  <testcase name="usarLocal_conLocalhost_quedaGuardado" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.0"/>
+  <testcase name="puertosDelGateway_primeroEl8090" classname="com.cookingplastic.triskeledu.data.remoto.DireccionServidorModoTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

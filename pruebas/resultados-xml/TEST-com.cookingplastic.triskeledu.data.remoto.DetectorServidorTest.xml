@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:29.376Z" hostname="SIMONINOS" time="0.31">
+  <properties/>
+  <testcase name="esGateway_soloSiContestaConElNombreDeCodigoUrbano" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.031"/>
+  <testcase name="ipv4Locales_soloDireccionesPrivadas" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.009"/>
+  <testcase name="buscar_sinRed_devuelveNull_sinPreguntarANadie" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.048"/>
+  <testcase name="buscar_enElEmulador_encuentraElComputador" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.047"/>
+  <testcase name="candidatos_sonLosVecinosDeLaRed_enLosDosPuertos_sinLaPropia" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.011"/>
+  <testcase name="candidatos_dosIpsDeLaMismaRed_noSeRepiten" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.004"/>
+  <testcase name="buscar_sinGateway_devuelveNull" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.049"/>
+  <testcase name="buscar_encuentraElGatewayEnLaRedDelPuntoDeAcceso" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.02"/>
+  <testcase name="candidatos_sinRedOConTextoQueNoEsIpv4_quedaVacio" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.0"/>
+  <testcase name="primeroQueResponda_conVariosDeUnaVez_devuelveUnoQueResponde" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.026"/>
+  <testcase name="candidatos_dosRedes_seBuscanLasDos" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.008"/>
+  <testcase name="esGateway_sinNadieEscuchando_esFalse" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.025"/>
+  <testcase name="primeroQueResponda_listaVacia_devuelveNull" classname="com.cookingplastic.triskeledu.data.remoto.DetectorServidorTest" time="0.031"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

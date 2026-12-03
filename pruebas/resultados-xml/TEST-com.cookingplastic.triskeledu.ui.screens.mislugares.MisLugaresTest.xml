@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:46.457Z" hostname="SIMONINOS" time="0.009">
+  <properties/>
+  <testcase name="guardaLaDistanciaDelEscaneo" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <testcase name="cuentaPuntosYLugares" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.0"/>
+  <testcase name="ordenaPorPuntos" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.002"/>
+  <testcase name="porDescubrirCambiaConLaVista" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <testcase name="soloListaLoDesbloqueado" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <testcase name="enCursoMuestraLasCapsulasPorVer" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <testcase name="calculaElEstadoDeCadaLugar" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <testcase name="filtraLosCompletados" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <testcase name="marcaLasCapsulasVistasYPorVer" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.0"/>
+  <testcase name="cuentaQrCapsulasYSelfies" classname="com.cookingplastic.triskeledu.ui.screens.mislugares.MisLugaresTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

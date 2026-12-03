@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.remoto.EstadoServidorTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:29.742Z" hostname="SIMONINOS" time="0.318">
+  <properties/>
+  <testcase name="guardarUnPuntoSinCambios_sinConexion_noSeGuarda" classname="com.cookingplastic.triskeledu.data.remoto.EstadoServidorTest" time="0.107"/>
+  <testcase name="elAdministradorQuitaLaCapsula_vaAlServidor" classname="com.cookingplastic.triskeledu.data.remoto.EstadoServidorTest" time="0.141"/>
+  <testcase name="cadaLlamadaAlBackend_informaSiHuboRespuesta" classname="com.cookingplastic.triskeledu.data.remoto.EstadoServidorTest" time="0.026"/>
+  <testcase name="revisarAhora_guardaLoQueRespondio" classname="com.cookingplastic.triskeledu.data.remoto.EstadoServidorTest" time="0.023"/>
+  <testcase name="guardarUnaCapsulaSinCambios_sinConexion_noSeGuarda" classname="com.cookingplastic.triskeledu.data.remoto.EstadoServidorTest" time="0.021"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

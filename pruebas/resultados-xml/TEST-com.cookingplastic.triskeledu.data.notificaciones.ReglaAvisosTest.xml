@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.notificaciones.ReglaAvisosTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:28.512Z" hostname="SIMONINOS" time="0.052">
+  <properties/>
+  <testcase name="yaAvisadoHoy_conLaZonaDelTelefono" classname="com.cookingplastic.triskeledu.data.notificaciones.ReglaAvisosTest" time="0.019"/>
+  <testcase name="permitido_respetaCadaInterruptor_yLogroYSistemaSiempre" classname="com.cookingplastic.triskeledu.data.notificaciones.ReglaAvisosTest" time="0.033"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

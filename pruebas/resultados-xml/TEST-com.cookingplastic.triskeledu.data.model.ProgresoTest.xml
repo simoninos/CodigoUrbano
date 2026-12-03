@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.model.ProgresoTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:28.474Z" hostname="SIMONINOS" time="0.029">
+  <properties/>
+  <testcase name="conCapsulaYSelfieQuedaCompletado" classname="com.cookingplastic.triskeledu.data.model.ProgresoTest" time="0.002"/>
+  <testcase name="escanearDosVecesNoSumaDosVeces" classname="com.cookingplastic.triskeledu.data.model.ProgresoTest" time="0.026"/>
+  <testcase name="recienEscaneadoTiene10Puntos" classname="com.cookingplastic.triskeledu.data.model.ProgresoTest" time="0.0"/>
+  <testcase name="conLaCapsulaVistaTodaviaFaltaLaSelfie" classname="com.cookingplastic.triskeledu.data.model.ProgresoTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

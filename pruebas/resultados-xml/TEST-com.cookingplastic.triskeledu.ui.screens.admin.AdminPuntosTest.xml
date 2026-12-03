@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:39.934Z" hostname="SIMONINOS" time="0.329">
+  <properties/>
+  <testcase name="alEditarSeConservaElQr" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.014"/>
+  <testcase name="elInterruptorQuedaBloqueadoConSinCapsula" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.013"/>
+  <testcase name="elAdministradorNoTieneEscanear" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.001"/>
+  <testcase name="elQrSeGeneraAlGuardar" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.015"/>
+  <testcase name="elMapaFiltraPorRol" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.225"/>
+  <testcase name="losPuntosDePruebaSeActivanConSuCapsulaSinEnlace" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.015"/>
+  <testcase name="soloSeEliminaUnPuntoSinProgreso" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.009"/>
+  <testcase name="filtrosDeMisLugaresDelAdmin" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.006"/>
+  <testcase name="elSelectorDeCapsulasSoloOfrecePublicadasYLibres" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.002"/>
+  <testcase name="unPuntoNuevoSinEnlaceNoSeActiva" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.01"/>
+  <testcase name="alEliminarElPuntoSuCapsulaQuedaLibre" classname="com.cookingplastic.triskeledu.ui.screens.admin.AdminPuntosTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
