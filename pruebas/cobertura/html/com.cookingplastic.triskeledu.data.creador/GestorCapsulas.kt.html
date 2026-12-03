@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GestorCapsulas.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.creador</a> &gt; <span class="el_source">GestorCapsulas.kt</span></div><h1>GestorCapsulas.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.creador
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.EstadoCapsula
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.notificaciones.GeneradorNotificaciones
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.rules.ReglaCapsula
+import com.cookingplastic.triskeledu.data.remoto.mensajeParaUsuario
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+
+//Resultado de una acción del creador: listo, o el motivo por el que no se hizo
+sealed interface ResultadoCapsula {
+    data object Listo : ResultadoCapsula
+<span class="fc" id="L18">    data class Error(val mensaje: String) : ResultadoCapsula</span>
+}
+
+//Acciones del creador sobre sus cápsulas (CRE-02 a CRE-08). Revisa las reglas de ReglaCapsula y recién
+//entonces cambia la cápsula y su punto. Los ViewModels de P17, P17-B, P18, P18-B y P21 lo comparten
+<span class="fc" id="L23">class GestorCapsulas(</span>
+<span class="fc" id="L24">    private val capsulaRepository: CapsulaRepository,</span>
+<span class="fc" id="L25">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+    //RN-24: avisa al administrador cuando un creador deja un punto listo para activar
+<span class="fc" id="L27">    private val avisos: GeneradorNotificaciones? = null,</span>
+<span class="fc" id="L28">    private val ahora: () -&gt; Long = System::currentTimeMillis</span>
+<span class="fc" id="L29">) {</span>
+
+    //CRE-02 y CRE-06: guarda la cápsula nueva como BORRADOR, o los cambios de una existente
+<span class="fc" id="L32">    suspend fun guardar(capsula: Capsula): ResultadoCapsula = intentar {</span>
+<span class="fc" id="L33">        capsulaRepository.guardar(capsula)</span>
+<span class="fc" id="L34">        ResultadoCapsula.Listo</span>
+<span class="fc" id="L35">    }</span>
+
+    //CRE-05: el borrador pasa a PUBLICADA y queda libre para asociarlo a un punto
+<span class="fc" id="L38">    suspend fun publicar(capsulaId: String): ResultadoCapsula = intentar {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        val capsula = capsulaRepository.obtenerPorId(capsulaId) ?: return@intentar NO_EXISTE</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        ReglaCapsula.motivoNoPublicable(capsula)?.let { return@intentar ResultadoCapsula.Error(it) }</span>
+<span class="fc" id="L41">        capsulaRepository.guardar(capsula.copy(estado = EstadoCapsula.PUBLICADA, publicadaEn = ahora()))</span>
+<span class="fc" id="L42">        ResultadoCapsula.Listo</span>
+<span class="fc" id="L43">    }</span>
+
+    //CRE-05 y RN-21: con el punto activo no se puede; con el punto inactivo se desasocia
+    //y el punto queda Sin cápsula. La cápsula vuelve a ser borrador
+<span class="fc" id="L47">    suspend fun retirar(capsulaId: String): ResultadoCapsula = intentar {</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        val capsula = capsulaRepository.obtenerPorId(capsulaId) ?: return@intentar NO_EXISTE</span>
+<span class="fc" id="L49">        val punto = ReglaCapsula.puntoDe(capsula, puntoInteresRepository.obtenerTodos().first())</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        ReglaCapsula.motivoNoRetirable(capsula, punto)?.let { return@intentar ResultadoCapsula.Error(it) }</span>
+        //primero la cápsula: si el servidor no acepta el retiro, el punto conserva su cápsula.
+        //El servidor suelta el punto en la misma operación; aquí se refleja en Room
+<span class="fc" id="L53">        capsulaRepository.guardar(capsula.copy(estado = EstadoCapsula.BORRADOR, publicadaEn = null))</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        punto?.let { puntoInteresRepository.guardar(it.copy(capsulaId = null, activo = false)) }</span>
+<span class="fc" id="L55">        ResultadoCapsula.Listo</span>
+<span class="fc" id="L56">    }</span>
+
+    //CRE-06: solo borradores que no estén en un punto
+<span class="fc" id="L59">    suspend fun eliminar(capsulaId: String): ResultadoCapsula = intentar {</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        val capsula = capsulaRepository.obtenerPorId(capsulaId) ?: return@intentar NO_EXISTE</span>
+<span class="fc" id="L61">        val punto = ReglaCapsula.puntoDe(capsula, puntoInteresRepository.obtenerTodos().first())</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        ReglaCapsula.motivoNoEliminable(capsula, punto)?.let { return@intentar ResultadoCapsula.Error(it) }</span>
+<span class="fc" id="L63">        capsulaRepository.eliminar(capsulaId)</span>
+<span class="fc" id="L64">        ResultadoCapsula.Listo</span>
+<span class="fc" id="L65">    }</span>
+
+    //CRE-08 y RN-28: cápsula propia, publicada y libre, a un punto Sin cápsula. El punto queda Inactivo:
+    //activarlo sigue siendo tarea del administrador (RN-14)
+<span class="fc" id="L69">    suspend fun asociar(capsulaId: String, puntoId: String, usuario: Usuario): ResultadoCapsula = intentar {</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        val capsula = capsulaRepository.obtenerPorId(capsulaId) ?: return@intentar NO_EXISTE</span>
+<span class="fc" id="L71">        val puntos = puntoInteresRepository.obtenerTodos().first()</span>
+<span class="pc bpc" id="L72" title="2 of 6 branches missed.">        val punto = puntos.find { it.id == puntoId } ?: return@intentar ResultadoCapsula.Error(&quot;Este punto ya no existe&quot;)</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        val capsulaDelPunto = punto.capsulaId?.let { capsulaRepository.obtenerPorId(it) }</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        ReglaCapsula.motivoPuntoNoAsociable(punto, capsulaDelPunto)?.let { return@intentar ResultadoCapsula.Error(it) }</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        ReglaCapsula.motivoNoAsociable(capsula, usuario, puntos)?.let { return@intentar ResultadoCapsula.Error(it) }</span>
+<span class="fc" id="L76">        val listo = punto.copy(capsulaId = capsula.id, activo = false)</span>
+<span class="fc" id="L77">        puntoInteresRepository.guardar(listo)</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (usuario.rol == RolUsuario.CREADOR) {</span>
+<span class="fc" id="L79">            try {</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                avisos?.puntoListo(listo, usuario)</span>
+<span class="nc" id="L81">            } catch (e: CancellationException) {</span>
+<span class="nc" id="L82">                throw e</span>
+<span class="nc" id="L83">            } catch (e: Exception) {</span>
+                //el punto ya quedó asociado; el aviso no es imprescindible
+            }
+        }
+<span class="fc" id="L87">        ResultadoCapsula.Listo</span>
+<span class="fc" id="L88">    }</span>
+
+    //BKD-03: si el servidor rechaza la acción (403, 409) o no responde (EXC-06), la pantalla recibe un Error con
+    //el mensaje, igual que cuando falla una regla local, y en el teléfono no cambia nada
+<span class="fc" id="L92">    private suspend fun intentar(accion: suspend () -&gt; ResultadoCapsula): ResultadoCapsula = try {</span>
+<span class="fc" id="L93">        accion()</span>
+<span class="nc" id="L94">    } catch (e: CancellationException) {</span>
+<span class="nc" id="L95">        throw e</span>
+<span class="fc" id="L96">    } catch (e: Exception) {</span>
+<span class="fc" id="L97">        ResultadoCapsula.Error(e.mensajeParaUsuario(&quot;No se pudo completar la acción, intenta de nuevo&quot;))</span>
+<span class="fc" id="L98">    }</span>
+
+    private companion object {
+<span class="fc" id="L101">        val NO_EXISTE = ResultadoCapsula.Error(&quot;Esta cápsula ya no existe&quot;)</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

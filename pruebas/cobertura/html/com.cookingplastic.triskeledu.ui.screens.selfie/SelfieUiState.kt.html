@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SelfieUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.selfie</a> &gt; <span class="el_source">SelfieUiState.kt</span></div><h1>SelfieUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.selfie
+
+//P13 · Selfie (ACT-03)
+<span class="fc" id="L4">data class SelfieUiState(</span>
+<span class="pc" id="L5">    val nombrePunto: String = &quot;&quot;,</span>
+    //RN-07: solo con el punto escaneado; si ya tiene selfie, no suma de nuevo
+<span class="fc" id="L7">    val desbloqueado: Boolean = false,</span>
+<span class="fc" id="L8">    val yaTomada: Boolean = false,</span>
+    //EXC-02: null mientras no se sabe; false muestra por qué se necesita la cámara
+<span class="pc" id="L10">    val permisoCamara: Boolean? = null,</span>
+    //tras dos rechazos Android ya no muestra el diálogo: se ofrece abrir los ajustes
+<span class="pc" id="L12">    val permisoBloqueado: Boolean = false,</span>
+<span class="pc" id="L13">    val camaraFrontal: Boolean = true,</span>
+<span class="pc" id="L14">    val guardando: Boolean = false,</span>
+    //20 si los sumó ahora; la pantalla muestra el aviso y vuelve al detalle
+<span class="fc" id="L16">    val puntosGanados: Int? = null,</span>
+<span class="fc" id="L17">    val mensajeError: String? = null,</span>
+<span class="pc" id="L18">    val cargando: Boolean = true</span>
+<span class="fc" id="L19">)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

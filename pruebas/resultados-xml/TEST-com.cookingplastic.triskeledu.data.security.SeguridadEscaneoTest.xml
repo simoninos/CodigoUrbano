@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:38.787Z" hostname="SIMONINOS" time="0.434">
+  <properties/>
+  <testcase name="conUnaAppDeUbicacionFalsa_noSeEscanea_niSuma" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.013"/>
+  <testcase name="elQrFirmado_seSeparaDeSuFirma_ySigueSiendoDelJuego" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.003"/>
+  <testcase name="elTextoFirmado_esElMismoQueArmaMsProgreso" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.003"/>
+  <testcase name="escanearUnQrFirmado_desbloquea_yGuardaElCodigoCompletoYLaPrecision" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.007"/>
+  <testcase name="alSincronizar_cadaEscaneoVaFirmado_conSusDatosDeSeguridad_yLeeLosMotivosNuevos" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.026"/>
+  <testcase name="login_siElServidorNoDaDesafio_oElTelefonoNoCreaLaClave_entraIgualSinAtestacion" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.251"/>
+  <testcase name="login_pideUnDesafio_creaLaClaveAtadaAEl_yMandaLaCadena" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.121"/>
+  <testcase name="laMigracion_soloAgregaLasTresColumnasNuevas_conLosNombresDeLaEntidad" classname="com.cookingplastic.triskeledu.data.security.SeguridadEscaneoTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

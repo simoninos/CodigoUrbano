@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CapsulaDetalleViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.creador</a> &gt; <span class="el_source">CapsulaDetalleViewModel.kt</span></div><h1>CapsulaDetalleViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.creador
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.creador.GestorCapsulas
+import com.cookingplastic.triskeledu.data.creador.ResultadoCapsula
+import com.cookingplastic.triskeledu.data.model.EstadoAdminPunto
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.navigation.Rutas
+import com.cookingplastic.triskeledu.domain.rules.ReglaCapsula
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P17-B: la cápsula publicada, su punto y cuántas veces la vieron completa. Se actualiza solo si el
+//administrador desactiva el punto mientras está abierta
+<span class="fc" id="L32">class CapsulaDetalleViewModel(</span>
+<span class="fc" id="L33">    private val capsulaId: String,</span>
+    capsulaRepository: CapsulaRepository,
+    puntoInteresRepository: PuntoInteresRepository,
+    progresoRepository: ProgresoRepository,
+<span class="fc" id="L37">    private val gestorCapsulas: GestorCapsulas</span>
+<span class="fc" id="L38">) : ViewModel() {</span>
+
+<span class="fc" id="L40">    private val _estado = MutableStateFlow(CapsulaDetalleUiState())</span>
+<span class="fc" id="L41">    val estado: StateFlow&lt;CapsulaDetalleUiState&gt; = _estado.asStateFlow()</span>
+
+<span class="fc" id="L43">    init {</span>
+<span class="fc" id="L44">        @OptIn(ExperimentalCoroutinesApi::class)</span>
+<span class="fc" id="L45">        val datos = combine(capsulaRepository.observar(capsulaId), puntoInteresRepository.obtenerTodos()) { capsula, puntos -&gt;</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">            capsula to capsula?.let { ReglaCapsula.puntoDe(it, puntos) }</span>
+<span class="fc" id="L47">        }.flatMapLatest { (capsula, punto) -&gt;</span>
+            //las vistas completas se cuentan en el punto de la cápsula
+<span class="fc" id="L49">            val vistas = if (punto == null) flowOf(0) else progresoRepository.vistasCompletas(punto.id)</span>
+<span class="fc" id="L50">            vistas.map { Triple(capsula, punto, it) }</span>
+        }
+<span class="fc" id="L52">        viewModelScope.launch {</span>
+<span class="fc" id="L53">            datos.collect { (capsula, punto, vistas) -&gt;</span>
+<span class="fc" id="L54">                _estado.update {</span>
+<span class="fc" id="L55">                    it.copy(</span>
+<span class="fc" id="L56">                        capsula = capsula,</span>
+<span class="fc" id="L57">                        punto = punto,</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                        estadoPunto = punto?.let { p -&gt; EstadoAdminPunto.desde(p, capsula) },</span>
+<span class="fc" id="L59">                        vistasCompletas = vistas,</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                        motivoNoRetirable = capsula?.let { c -&gt; ReglaCapsula.motivoNoRetirable(c, punto) },</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">                        noExiste = capsula == null,</span>
+<span class="fc" id="L62">                        cargando = false</span>
+<span class="fc" id="L63">                    )</span>
+                }
+<span class="fc" id="L65">            }</span>
+<span class="nc" id="L66">        }</span>
+<span class="fc" id="L67">    }</span>
+
+    fun onEvent(evento: CapsulaDetalleUiEvent) {
+<span class="fc" id="L70">        when (evento) {</span>
+            //bloqueado con punto activo: el botón no abre el diálogo (RN-21)
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            CapsulaDetalleUiEvent.OnRetirar -&gt;</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                if (_estado.value.motivoNoRetirable == null) _estado.update { it.copy(confirmarRetiro = true, mensajeError = null) }</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">            CapsulaDetalleUiEvent.OnCancelarRetiro -&gt; _estado.update { it.copy(confirmarRetiro = false) }</span>
+<span class="fc" id="L75">            CapsulaDetalleUiEvent.OnConfirmarRetiro -&gt; retirar()</span>
+        }
+<span class="fc" id="L77">    }</span>
+
+    private fun retirar() {
+<span class="fc" id="L80">        _estado.update { it.copy(confirmarRetiro = false, retirando = true) }</span>
+<span class="fc" id="L81">        viewModelScope.launch {</span>
+<span class="fc" id="L82">            when (val resultado = gestorCapsulas.retirar(capsulaId)) {</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                ResultadoCapsula.Listo -&gt; _estado.update { it.copy(retirando = false, retirada = true) }</span>
+<span class="nc" id="L84">                is ResultadoCapsula.Error -&gt; _estado.update { it.copy(retirando = false, mensajeError = resultado.mensaje) }</span>
+            }
+<span class="fc" id="L86">        }</span>
+<span class="fc" id="L87">    }</span>
+
+    companion object {
+<span class="pc" id="L90">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L91">            initializer {</span>
+<span class="nc" id="L92">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L93">                CapsulaDetalleViewModel(</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">                    capsulaId = createSavedStateHandle().get&lt;String&gt;(Rutas.ARG_CAPSULA_ID).orEmpty(),</span>
+<span class="nc" id="L95">                    capsulaRepository = app.container.capsulaRepository,</span>
+<span class="nc" id="L96">                    puntoInteresRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L97">                    progresoRepository = RepositoriosProgreso.progreso(app),</span>
+<span class="nc" id="L98">                    gestorCapsulas = app.container.gestorCapsulas</span>
+<span class="nc" id="L99">                )</span>
+            }
+<span class="fc" id="L101">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

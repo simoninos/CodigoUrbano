@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EscanearUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.escanear</a> &gt; <span class="el_source">EscanearUiState.kt</span></div><h1>EscanearUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.escanear
+
+//Lo que la pantalla Escanear necesita saber para dibujarse
+<span class="fc" id="L4">data class EscanearUiState(</span>
+    //null = todavía no sabemos (se está preguntando), true = hay permiso, false = lo rechazaron
+<span class="fc" id="L6">    val permisoCamara: Boolean? = null,</span>
+<span class="fc" id="L7">    val gps: EstadoGps = EstadoGps.SIN_PERMISO,</span>
+    //el texto del último QR leído; null mientras la cámara sigue buscando
+<span class="fc" id="L9">    val codigoLeido: String? = null,</span>
+    //true mientras se busca el lugar y se mide la distancia
+<span class="fc" id="L11">    val procesando: Boolean = false,</span>
+    //por qué no se desbloqueó (lejos, sin GPS, QR desconocido...)
+<span class="fc" id="L13">    val mensajeRechazo: String? = null,</span>
+    //el lugar desbloqueado; cuando no es null se muestra la pantalla Lugar encontrado
+<span class="fc" id="L15">    val encontrado: LugarEncontrado? = null,</span>
+    //EXC-04: el QR es de un lugar que ya tenía; se avisa y se abre su detalle (P04) sin sumar
+<span class="fc" id="L17">    val yaDescubierto: LugarYaDescubierto? = null</span>
+<span class="fc" id="L18">) {</span>
+    //EXC-01 y RN-05: sin permiso de ubicación o con el GPS apagado no se escanea
+    val sinUbicacion: Boolean
+<span class="fc bfc" id="L21" title="All 4 branches covered.">        get() = gps == EstadoGps.SIN_PERMISO || gps == EstadoGps.APAGADO</span>
+}
+
+<span class="fc" id="L24">data class LugarEncontrado(</span>
+<span class="fc" id="L25">    val puntoId: String,</span>
+<span class="pc" id="L26">    val nombre: String,</span>
+<span class="pc" id="L27">    val tipo: String,</span>
+<span class="fc" id="L28">    val distanciaMetros: Int</span>
+)
+
+<span class="fc" id="L31">data class LugarYaDescubierto(</span>
+<span class="fc" id="L32">    val puntoId: String,</span>
+<span class="pc" id="L33">    val nombre: String</span>
+)
+
+<span class="pc" id="L36">enum class EstadoGps(val texto: String) {</span>
+<span class="fc" id="L37">    SIN_PERMISO(&quot;Sin permiso de ubicación&quot;),</span>
+<span class="fc" id="L38">    APAGADO(&quot;GPS apagado&quot;),</span>
+<span class="fc" id="L39">    BUSCANDO(&quot;Buscando GPS…&quot;),</span>
+<span class="fc" id="L40">    ACTIVO(&quot;GPS activo&quot;),</span>
+<span class="fc" id="L41">    SIN_SENAL(&quot;GPS sin señal&quot;)</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

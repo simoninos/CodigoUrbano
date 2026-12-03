@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:42.905Z" hostname="SIMONINOS" time="1.964">
+  <properties/>
+  <testcase name="codigoYaUsado" classname="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" time="0.356"/>
+  <testcase name="correoQueNoExisteNoEnviaNada" classname="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" time="0.002"/>
+  <testcase name="pantallaConCodigoMalo" classname="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" time="0.448"/>
+  <testcase name="codigoValidoCambiaLaClaveYLlegaComoNotificacion" classname="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" time="0.667"/>
+  <testcase name="codigoVencido" classname="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" time="0.159"/>
+  <testcase name="codigoDistinto" classname="com.cookingplastic.triskeledu.ui.screens.login.RecuperacionTest" time="0.331"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

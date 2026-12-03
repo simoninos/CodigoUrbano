@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VideoUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.video</a> &gt; <span class="el_source">VideoUiState.kt</span></div><h1>VideoUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.video
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+
+//RN-08: bloqueado = no se puede adelantar (la primera vez); libre = barra para adelantar y retroceder
+enum class ModoReproductor {
+<span class="fc" id="L7">    BLOQUEADO,</span>
+<span class="fc" id="L8">    LIBRE</span>
+}
+
+//Estado de P12 (reproductor de cápsula) y de la vista previa del creador (P18-B)
+<span class="fc" id="L12">data class VideoUiState(</span>
+<span class="pc" id="L13">    val capsula: Capsula? = null,</span>
+    //subtítulo &quot;La Moneda · ¿Qué es la IA?&quot;; null en la vista previa sin punto
+<span class="fc" id="L15">    val nombrePunto: String? = null,</span>
+    //lo que recibe el reproductor: el clip incluido o la descarga directa de Drive
+<span class="fc" id="L17">    val enlace: String? = null,</span>
+<span class="fc" id="L18">    val modo: ModoReproductor = ModoReproductor.BLOQUEADO,</span>
+    //RN-35: la cápsula no tiene enlace; no hay reproductor, solo el aviso
+<span class="fc" id="L20">    val sinEnlace: Boolean = false,</span>
+    //P18-B: siempre libre y nunca suma
+<span class="pc" id="L22">    val esVistaPrevia: Boolean = false,</span>
+    //se guardan aquí para retomar en el mismo punto al girar o volver del segundo plano (RNF-07)
+<span class="fc" id="L24">    val posicionMs: Long = 0,</span>
+<span class="fc" id="L25">    val duracionMs: Long = 0,</span>
+<span class="pc" id="L26">    val reproduciendo: Boolean = true,</span>
+<span class="fc" id="L27">    val terminada: Boolean = false,</span>
+    //EXC-05 y EXC-11: se cortó internet mientras se veía
+<span class="fc" id="L29">    val sinConexion: Boolean = false,</span>
+    //cambia en cada &quot;Reintentar&quot; para que la pantalla vuelva a cargar el video
+<span class="fc" id="L31">    val intento: Int = 0,</span>
+<span class="fc" id="L32">    val error: String? = null,</span>
+    //puntos que sumó esta vez (50) o 0 si ya se habían sumado
+<span class="fc" id="L34">    val puntosGanados: Int = 0,</span>
+<span class="fc" id="L35">    val yaVista: Boolean = false,</span>
+<span class="pc" id="L36">    val cargando: Boolean = true</span>
+<span class="fc" id="L37">) {</span>
+    val puedeAdelantar: Boolean
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        get() = modo == ModoReproductor.LIBRE</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

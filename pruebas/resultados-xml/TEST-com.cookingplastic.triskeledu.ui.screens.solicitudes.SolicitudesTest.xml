@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:49.467Z" hostname="SIMONINOS" time="0.79">
+  <properties/>
+  <testcase name="elClienteNuncaVePuntosSinCapsula" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.002"/>
+  <testcase name="unaSolicitudYaRespondidaNoSeRespondeDeNuevo" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.12"/>
+  <testcase name="elMapaDelCreadorMuestraLosSinCapsula" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.23"/>
+  <testcase name="laCampanaDelAdministradorCuentaLasSolicitudes" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.111"/>
+  <testcase name="alEntrarSeAvisaLaRespuesta" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.002"/>
+  <testcase name="laPantallaPideConfirmacionYAvisaSiYaFueRespondida" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.115"/>
+  <testcase name="rechazarLaDejaComoCliente" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.109"/>
+  <testcase name="aprobarLaDejaComoCreador" classname="com.cookingplastic.triskeledu.ui.screens.solicitudes.SolicitudesTest" time="0.1"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

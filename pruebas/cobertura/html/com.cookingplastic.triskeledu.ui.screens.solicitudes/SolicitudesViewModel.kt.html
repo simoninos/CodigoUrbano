@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SolicitudesViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.solicitudes</a> &gt; <span class="el_source">SolicitudesViewModel.kt</span></div><h1>SolicitudesViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.solicitudes
+
+import com.cookingplastic.triskeledu.data.remoto.mensajeParaUsuario
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.data.simulacion.ResultadoSolicitud
+import com.cookingplastic.triskeledu.data.simulacion.SolicitudesRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P22: el administrador aprueba o rechaza las solicitudes de creador (ADM-10, SIM-02, RN-29)
+<span class="fc" id="L22">class SolicitudesViewModel(</span>
+<span class="fc" id="L23">    private val solicitudesRepository: SolicitudesRepository,</span>
+<span class="fc" id="L24">    private val usuarioRepository: UsuarioRepository</span>
+<span class="fc" id="L25">) : ViewModel() {</span>
+
+<span class="fc" id="L27">    private val _estado = MutableStateFlow(SolicitudesUiState())</span>
+<span class="fc" id="L28">    val estado: StateFlow&lt;SolicitudesUiState&gt; = _estado.asStateFlow()</span>
+
+<span class="fc" id="L30">    init {</span>
+<span class="fc" id="L31">        viewModelScope.launch {</span>
+<span class="fc" id="L32">            solicitudesRepository.pendientes().collect { lista -&gt; _estado.update { it.copy(pendientes = lista, cargando = false) } }</span>
+<span class="nc" id="L33">        }</span>
+<span class="fc" id="L34">    }</span>
+
+    fun onEvent(evento: SolicitudesUiEvent) {
+<span class="fc" id="L37">        when (evento) {</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            is SolicitudesUiEvent.OnAprobar -&gt; _estado.update { it.copy(porConfirmar = DecisionSolicitud(evento.usuario, aprobar = true)) }</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            is SolicitudesUiEvent.OnRechazar -&gt; _estado.update { it.copy(porConfirmar = DecisionSolicitud(evento.usuario, aprobar = false)) }</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">            SolicitudesUiEvent.OnCancelar -&gt; _estado.update { it.copy(porConfirmar = null) }</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">            SolicitudesUiEvent.OnConfirmar -&gt; responder()</span>
+<span class="nc" id="L42">            SolicitudesUiEvent.OnMensajeVisto -&gt; _estado.update { it.copy(mensaje = null) }</span>
+        }
+<span class="fc" id="L44">    }</span>
+
+    private fun responder() {
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        val decision = _estado.value.porConfirmar ?: return</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        if (_estado.value.procesando) return</span>
+<span class="fc" id="L49">        _estado.update { it.copy(porConfirmar = null, procesando = true) }</span>
+<span class="fc" id="L50">        viewModelScope.launch {</span>
+<span class="fc" id="L51">            val admin = usuarioRepository.usuarioActual().first()</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">            if (admin == null) {</span>
+<span class="nc" id="L53">                _estado.update { it.copy(procesando = false, mensaje = &quot;Inicia sesión como administrador para responder&quot;) }</span>
+<span class="nc" id="L54">                return@launch</span>
+            }
+<span class="fc" id="L56">            val usuario = decision.usuario</span>
+<span class="fc" id="L57">            val resultado = try {</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                if (decision.aprobar) solicitudesRepository.aprobar(usuario.id, admin.id)</span>
+<span class="fc" id="L59">                else solicitudesRepository.rechazar(usuario.id, admin.id)</span>
+<span class="nc" id="L60">            } catch (e: CancellationException) {</span>
+<span class="nc" id="L61">                throw e</span>
+<span class="nc" id="L62">            } catch (e: Exception) {</span>
+                //EXC-06: el servidor no respondió o rechazó la operación; la solicitud sigue pendiente
+<span class="nc" id="L64">                _estado.update { it.copy(procesando = false, mensaje = e.mensajeParaUsuario(&quot;No se pudo responder la solicitud&quot;)) }</span>
+<span class="nc" id="L65">                return@launch</span>
+            }
+<span class="fc" id="L67">            val mensaje = when {</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                resultado == ResultadoSolicitud.YA_RESPONDIDA -&gt; YA_RESPONDIDA</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">                decision.aprobar -&gt; &quot;${usuario.username} ya es creador de contenido&quot;</span>
+<span class="nc" id="L70">                else -&gt; &quot;Rechazaste la solicitud de ${usuario.username}&quot;</span>
+            }
+<span class="fc" id="L72">            _estado.update { it.copy(procesando = false, mensaje = mensaje) }</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">    }</span>
+
+    companion object {
+        const val YA_RESPONDIDA = &quot;Esta solicitud ya fue respondida&quot;
+
+<span class="pc" id="L79">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L80">            initializer {</span>
+<span class="nc" id="L81">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L82">                SolicitudesViewModel(app.container.solicitudesRepository, app.container.usuarioRepository)</span>
+            }
+<span class="fc" id="L84">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

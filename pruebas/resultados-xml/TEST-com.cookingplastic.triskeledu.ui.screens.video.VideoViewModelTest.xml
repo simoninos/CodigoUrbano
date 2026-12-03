@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:50.261Z" hostname="SIMONINOS" time="1.099">
+  <properties/>
+  <testcase name="yaVistaVaLibre" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.108"/>
+  <testcase name="elClipDePruebaNoNecesitaInternet" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.139"/>
+  <testcase name="siSeCortaLaRedSePuedeReintentarYSiFallaElArchivoNo" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.129"/>
+  <testcase name="enlaceDeDriveADescargaDirecta" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.099"/>
+  <testcase name="sinEscanearElLugarNoSeVe" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.101"/>
+  <testcase name="sinVerLaCapsulaVaBloqueado" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.1"/>
+  <testcase name="laVistaPreviaEsLibreYNoSuma" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.104"/>
+  <testcase name="alTerminarSuma50UnaSolaVez" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.105"/>
+  <testcase name="sinEnlaceSimulaLaVistaYSuma50UnaVez" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.109"/>
+  <testcase name="videoDeDriveSinInternetPideReintentar" classname="com.cookingplastic.triskeledu.ui.screens.video.VideoViewModelTest" time="0.104"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

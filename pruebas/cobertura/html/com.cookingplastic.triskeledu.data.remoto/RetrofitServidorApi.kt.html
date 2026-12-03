@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RetrofitServidorApi.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">RetrofitServidorApi.kt</span></div><h1>RetrofitServidorApi.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.security.ClaveDispositivo
+import com.cookingplastic.triskeledu.data.security.textoFirmado
+import com.cookingplastic.triskeledu.data.sincronizacion.RespuestaRegistro
+import com.cookingplastic.triskeledu.data.sincronizacion.ServidorApi
+
+//SIM-03 hecho realidad: la misma interfaz que implementaba ServidorSimulado, ahora contra ms-progreso.
+//El servidor revisa lo mismo que ReglaSincronizacion (lugar existente, no repetido y a 100 m) y calcula los puntos.
+//El usuarioId no se envía: el servidor lo saca del token, así nadie puede sumar puntos a otra cuenta (BKD-05)
+//SEG-05: cada escaneo va firmado con la clave del teléfono que se verificó al iniciar sesión (ClaveDispositivo).
+//Se firma al enviarlo, con la clave del inicio de sesión actual, que es la que viaja en el token
+<span class="fc" id="L15">class RetrofitServidorApi(</span>
+<span class="fc" id="L16">    private val api: BackendApi,</span>
+<span class="fc" id="L17">    private val clave: ClaveDispositivo? = null</span>
+<span class="fc" id="L18">) : ServidorApi {</span>
+
+<span class="fc" id="L20">    override suspend fun confirmarEscaneos(usuarioId: String, escaneos: List&lt;ProgresoPunto&gt;): List&lt;RespuestaRegistro&gt; =</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        llamar { api.sincronizarEscaneos(escaneos.map { EscaneoDto.desde(it, clave?.firmar(textoFirmado(it))) }) }</span>
+<span class="fc" id="L22">            .map { it.aRespuesta() }</span>
+
+<span class="nc" id="L24">    override suspend fun confirmarComentarios(usuarioId: String, comentarios: List&lt;Comentario&gt;): List&lt;RespuestaRegistro&gt; =</span>
+<span class="nc" id="L25">        llamar { api.sincronizarComentarios(comentarios.map(ComentarioDto::desde)) }.map { it.aRespuesta() }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

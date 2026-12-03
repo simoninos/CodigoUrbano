@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RedRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.red</a> &gt; <span class="el_source">RedRepository.kt</span></div><h1>RedRepository.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.red
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+
+// Indica si el teléfono tiene internet. Es una interfaz para que el ViewModel
+// no dependa del Context de Android y pueda usarse con la versión Fake.
+interface RedRepository {
+    fun hayConexion(): Boolean
+}
+
+// Versión real: consulta la red activa del sistema
+class AndroidRedRepository(context: Context) : RedRepository {
+
+    private val conectividad =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    override fun hayConexion(): Boolean {
+        val red = conectividad.activeNetwork ?: return false
+        val capacidades = conectividad.getNetworkCapabilities(red) ?: return false
+        // INTERNET: la red declara salida a internet. VALIDATED: Android comprobó que funciona.
+        return capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &amp;&amp;
+            capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+}
+
+// Versión de prueba: conectado se cambia a mano para simular el modo avión
+<span class="pc" id="L29">class FakeRedRepository(var conectado: Boolean = true) : RedRepository {</span>
+<span class="fc" id="L30">    override fun hayConexion(): Boolean = conectado</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

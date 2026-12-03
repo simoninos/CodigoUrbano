@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistroUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.login</a> &gt; <span class="el_source">RegistroUiState.kt</span></div><h1>RegistroUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.login
+
+//Igual que SesionUiState: todo vacío, como la pantalla recién abierta
+<span class="fc" id="L4">data class RegistroUiState(</span>
+<span class="fc" id="L5">    val username: String = &quot;&quot;,</span>
+<span class="fc" id="L6">    val correo: String = &quot;&quot;,</span>
+<span class="fc" id="L7">    val clave: String = &quot;&quot;,</span>
+<span class="fc" id="L8">    val repetirClave: String = &quot;&quot;,</span>
+    //es una casilla, por eso Boolean. Parte sin marcar porque los términos se aceptan a propósito
+<span class="fc" id="L10">    val aceptaTerminos: Boolean = false,</span>
+    //ACC-07: la cuenta queda en revisión hasta que un administrador responda
+<span class="fc" id="L12">    val quiereSerCreador: Boolean = false,</span>
+    //un error por cada una de las 5 reglas
+<span class="fc" id="L14">    val errorUsername: String? = null,</span>
+<span class="fc" id="L15">    val errorCorreo: String? = null,</span>
+<span class="fc" id="L16">    val errorClave: String? = null,</span>
+<span class="fc" id="L17">    val errorRepetirClave: String? = null,</span>
+<span class="fc" id="L18">    val errorTerminos: String? = null,</span>
+    //solo para fallos inesperados. Nombre o correo repetido van en el error de su campo
+<span class="pc" id="L20">    val mensajeError: String? = null,</span>
+<span class="fc" id="L21">    val cargando: Boolean = false,</span>
+    //como sesionIniciada: cuando pasa a true, la pantalla navega al mapa (o a P23 si pidió ser creador)
+<span class="fc" id="L23">    val registrado: Boolean = false,</span>
+    //RN-18: cambia en cada toque con errores, para llevar el foco al primero
+<span class="fc" id="L25">    val intentoEnvio: Int = 0,</span>
+<span class="fc" id="L26">    val campoConError: CampoRegistro? = null</span>
+<span class="fc" id="L27">) {</span>
+    //cuántos campos quedaron marcados, para el aviso &quot;Revisa los N campos marcados&quot;
+    val camposConError: Int
+<span class="fc" id="L30">        get() = listOfNotNull(errorUsername, errorCorreo, errorClave, errorRepetirClave, errorTerminos).size</span>
+
+    //en las claves va isNotEmpty porque los espacios cuentan como caracteres
+    //ya no deshabilita el botón: solo decide si se ve atenuado (RN-18)
+    val puedeRegistrar: Boolean
+<span class="nc bnc" id="L35" title="All 8 branches missed.">        get() = username.isNotBlank() &amp;&amp; correo.isNotBlank() &amp;&amp;</span>
+<span class="nc bnc" id="L36" title="All 10 branches missed.">                clave.isNotEmpty() &amp;&amp; repetirClave.isNotEmpty() &amp;&amp; aceptaTerminos &amp;&amp;</span>
+<span class="nc bnc" id="L37" title="All 6 branches missed.">                errorUsername == null &amp;&amp; errorCorreo == null &amp;&amp; errorClave == null &amp;&amp;</span>
+<span class="nc bnc" id="L38" title="All 4 branches missed.">                errorRepetirClave == null &amp;&amp; !cargando</span>
+}
+
+<span class="fc" id="L41">enum class CampoRegistro { USERNAME, CORREO, CLAVE, REPETIR_CLAVE, TERMINOS }</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

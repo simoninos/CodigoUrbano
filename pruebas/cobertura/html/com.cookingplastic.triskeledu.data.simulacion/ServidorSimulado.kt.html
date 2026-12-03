@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ServidorSimulado.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.simulacion</a> &gt; <span class="el_source">ServidorSimulado.kt</span></div><h1>ServidorSimulado.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.simulacion
+
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.data.sincronizacion.RespuestaRegistro
+import com.cookingplastic.triskeledu.data.sincronizacion.ServidorApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+//SIM-03: hace de backend en el mismo teléfono. Lo que el servidor ya aceptó son las filas con sincronizado = true,
+//y los puntos son los de Room. Las revisiones están en ReglaSincronizacion
+<span class="pc" id="L14">class ServidorSimulado(</span>
+<span class="fc" id="L15">    private val progresoRepository: ProgresoRepository,</span>
+<span class="fc" id="L16">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+    //una pequeña espera, como si la respuesta viajara por la red
+<span class="pc" id="L18">    private val latenciaMs: Long = 300</span>
+<span class="nc" id="L19">) : ServidorApi {</span>
+
+<span class="fc" id="L21">    override suspend fun confirmarEscaneos(usuarioId: String, escaneos: List&lt;ProgresoPunto&gt;): List&lt;RespuestaRegistro&gt; {</span>
+<span class="fc" id="L22">        delay(latenciaMs)</span>
+<span class="fc" id="L23">        val confirmados = progresoRepository.progresoDe(usuarioId).first().filter { it.sincronizado }</span>
+<span class="fc" id="L24">        return ReglaSincronizacion.revisarEscaneos(escaneos, confirmados, puntos())</span>
+    }
+
+    override suspend fun confirmarComentarios(usuarioId: String, comentarios: List&lt;Comentario&gt;): List&lt;RespuestaRegistro&gt; {
+<span class="fc" id="L28">        delay(latenciaMs)</span>
+<span class="fc" id="L29">        return ReglaSincronizacion.revisarComentarios(comentarios, puntos())</span>
+    }
+
+    //todos los puntos, también los inactivos: un escaneo hecho antes de desactivar el punto sigue valiendo
+<span class="fc" id="L33">    private suspend fun puntos() = puntoInteresRepository.obtenerTodos().first().associateBy { it.id }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

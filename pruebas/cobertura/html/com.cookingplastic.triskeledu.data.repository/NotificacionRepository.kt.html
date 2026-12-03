@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificacionRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.repository</a> &gt; <span class="el_source">NotificacionRepository.kt</span></div><h1>NotificacionRepository.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.repository
+
+import com.cookingplastic.triskeledu.data.local.dao.NotificacionDao
+import com.cookingplastic.triskeledu.data.model.Notificacion
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+//Historial de notificaciones (PER-03): lo que se guardó, aunque se haya descartado del sistema
+interface NotificacionRepository {
+    //de la más nueva a la más antigua
+    fun notificacionesDe(usuarioId: String): Flow&lt;List&lt;Notificacion&gt;&gt;
+    //el contador de la campana
+    fun sinLeer(usuarioId: String): Flow&lt;Int&gt;
+    suspend fun insertar(notificacion: Notificacion)
+    suspend fun marcarLeida(id: String)
+    suspend fun marcarTodasLeidas(usuarioId: String)
+}
+
+class RoomNotificacionRepository(private val dao: NotificacionDao) : NotificacionRepository {
+    override fun notificacionesDe(usuarioId: String): Flow&lt;List&lt;Notificacion&gt;&gt; = dao.notificacionesDe(usuarioId)
+    override fun sinLeer(usuarioId: String): Flow&lt;Int&gt; = dao.sinLeer(usuarioId)
+    override suspend fun insertar(notificacion: Notificacion) = dao.insertar(notificacion)
+    override suspend fun marcarLeida(id: String) = dao.marcarLeida(id)
+    override suspend fun marcarTodasLeidas(usuarioId: String) = dao.marcarTodasLeidas(usuarioId)
+}
+
+//Versión de prueba: en memoria
+<span class="fc" id="L30">class FakeNotificacionRepository(iniciales: List&lt;Notificacion&gt; = emptyList()) : NotificacionRepository {</span>
+
+<span class="fc" id="L32">    private val lista = MutableStateFlow(iniciales)</span>
+
+    //para revisar en las pruebas qué se guardó
+    val todas: List&lt;Notificacion&gt;
+<span class="fc" id="L36">        get() = lista.value</span>
+
+    override fun notificacionesDe(usuarioId: String): Flow&lt;List&lt;Notificacion&gt;&gt; =
+<span class="fc" id="L39">        lista.map { todas -&gt; todas.filter { it.usuarioId == usuarioId }.sortedByDescending { it.creadaEn } }</span>
+
+<span class="fc" id="L41">    override fun sinLeer(usuarioId: String): Flow&lt;Int&gt; = lista.map { todas -&gt; todas.count { it.usuarioId == usuarioId &amp;&amp; !it.leida } }</span>
+
+    override suspend fun insertar(notificacion: Notificacion) {
+<span class="fc" id="L44">        lista.update { todas -&gt; todas.filterNot { it.id == notificacion.id } + notificacion }</span>
+<span class="fc" id="L45">    }</span>
+
+    override suspend fun marcarLeida(id: String) {
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        lista.update { todas -&gt; todas.map { if (it.id == id) it.copy(leida = true) else it } }</span>
+<span class="fc" id="L49">    }</span>
+
+    override suspend fun marcarTodasLeidas(usuarioId: String) {
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        lista.update { todas -&gt; todas.map { if (it.usuarioId == usuarioId) it.copy(leida = true) else it } }</span>
+<span class="fc" id="L53">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

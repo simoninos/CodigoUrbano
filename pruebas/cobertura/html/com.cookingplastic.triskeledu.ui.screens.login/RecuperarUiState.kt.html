@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecuperarUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.login</a> &gt; <span class="el_source">RecuperarUiState.kt</span></div><h1>RecuperarUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.login
+
+//P02b Recuperar contraseña (ACC-05, SIM-01): primero el correo; después el código y la contraseña nueva
+<span class="fc" id="L4">data class RecuperarUiState(</span>
+<span class="fc" id="L5">    val correo: String = &quot;&quot;,</span>
+<span class="fc" id="L6">    val codigo: String = &quot;&quot;,</span>
+<span class="fc" id="L7">    val claveNueva: String = &quot;&quot;,</span>
+<span class="fc" id="L8">    val repetirClave: String = &quot;&quot;,</span>
+    //true cuando ya se pidió el código: aparecen los campos del paso 2
+<span class="fc" id="L10">    val codigoEnviado: Boolean = false,</span>
+<span class="pc" id="L11">    val errorCorreo: String? = null,</span>
+<span class="fc" id="L12">    val errorCodigo: String? = null,</span>
+<span class="pc" id="L13">    val errorClave: String? = null,</span>
+<span class="fc" id="L14">    val errorRepetirClave: String? = null,</span>
+    //aviso bajo el código (&quot;Te enviamos un código nuevo&quot;, falta el permiso de notificaciones...)
+<span class="pc" id="L16">    val mensaje: String? = null,</span>
+    //antes de enviar el código, la pantalla pide el permiso de notificaciones (Android 13 o superior)
+<span class="fc" id="L18">    val pedirPermiso: Boolean = false,</span>
+<span class="fc" id="L19">    val cargando: Boolean = false,</span>
+    //la contraseña ya se cambió
+<span class="fc" id="L21">    val listo: Boolean = false,</span>
+    //RN-18: cambia en cada toque con errores, para llevar el foco al primero
+<span class="fc" id="L23">    val intentoEnvio: Int = 0,</span>
+<span class="fc" id="L24">    val campoConError: CampoRecuperar? = null</span>
+<span class="fc" id="L25">) {</span>
+    //solo deciden si los botones se ven atenuados (RN-18)
+    val puedeEnviarCodigo: Boolean
+<span class="fc bfc" id="L28" title="All 8 branches covered.">        get() = correo.isNotBlank() &amp;&amp; errorCorreo == null &amp;&amp; !cargando</span>
+
+    val puedeCambiarClave: Boolean
+<span class="pc bpc" id="L31" title="2 of 10 branches missed.">        get() = codigo.length == 6 &amp;&amp; claveNueva.isNotEmpty() &amp;&amp; repetirClave.isNotEmpty() &amp;&amp;</span>
+<span class="pc bpc" id="L32" title="2 of 8 branches missed.">                errorCodigo == null &amp;&amp; errorClave == null &amp;&amp; errorRepetirClave == null &amp;&amp; !cargando</span>
+}
+
+<span class="fc" id="L35">enum class CampoRecuperar { CORREO, CODIGO, CLAVE_NUEVA, REPETIR_CLAVE }</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

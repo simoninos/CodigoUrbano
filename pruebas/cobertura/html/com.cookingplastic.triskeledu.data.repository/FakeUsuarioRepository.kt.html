@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FakeUsuarioRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.repository</a> &gt; <span class="el_source">FakeUsuarioRepository.kt</span></div><h1>FakeUsuarioRepository.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.repository
+
+import com.cookingplastic.triskeledu.data.local.DatosPrueba
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.security.HashContrasena
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+
+//Usaremos un clase fake para rellenar datos por el momento
+//Parte con los mismos usuarios de DatosPrueba (clave de todos: Demo1234) y guarda la clave con hash, como Room
+<span class="fc" id="L16">class FakeUsuarioRepository(usuariosIniciales: List&lt;Usuario&gt; = DatosPrueba.usuarios) : UsuarioRepository {</span>
+
+    //en un StateFlow para que la lista de solicitudes (P22) se actualice sola
+<span class="fc" id="L19">    private val usuarios = MutableStateFlow(usuariosIniciales)</span>
+
+    //Es una sesión simulada
+<span class="fc" id="L22">    private val sesion = MutableStateFlow&lt;Usuario?&gt;(null)</span>
+
+    //Ahora vienen las funciones..
+    override suspend fun registrar(username: String, correo: String, clave: String, version: String, quiereSerCreador: Boolean): Usuario {
+<span class="fc" id="L26">        val hash = HashContrasena.hashear(clave)</span>
+<span class="fc" id="L27">        val nuevo = Usuario(</span>
+<span class="fc" id="L28">            username = username,</span>
+<span class="fc" id="L29">            correo = correo,</span>
+<span class="fc" id="L30">            claveHash = hash.hash,</span>
+<span class="fc" id="L31">            claveSal = hash.sal,</span>
+<span class="fc" id="L32">            terminosVersion = version,</span>
+<span class="fc" id="L33">            terminosAceptadosEn = System.currentTimeMillis(),</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            solicitudCreador = if (quiereSerCreador) EstadoSolicitud.PENDIENTE else null,</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            solicitadoEn = if (quiereSerCreador) System.currentTimeMillis() else null</span>
+        )
+<span class="fc" id="L37">        usuarios.update { it + nuevo }</span>
+<span class="fc" id="L38">        return nuevo</span>
+    }
+
+    override suspend fun iniciarSesion(correo: String, clave: String): Usuario? {
+<span class="fc bfc" id="L42" title="All 6 branches covered.">        val encontrado = usuarios.value.find { it.correo == correo } ?: return null</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (!HashContrasena.verificar(clave, encontrado.claveHash, encontrado.claveSal)) return null</span>
+        //igual que Room: la cuenta en revisión no inicia sesión (RN-29)
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (encontrado.solicitudCreador == EstadoSolicitud.PENDIENTE) return encontrado</span>
+<span class="fc" id="L46">        sesion.value = encontrado</span>
+<span class="fc" id="L47">        return encontrado</span>
+    }
+
+    //Este devuelve un Flow para observarla, pero no cambiar el valor
+<span class="fc" id="L51">    override fun usuarioActual(): Flow&lt;Usuario?&gt; = sesion</span>
+
+    //Este cambia el estado
+    override suspend fun cerrarSesion() {
+<span class="nc" id="L55">        sesion.value = null</span>
+<span class="nc" id="L56">    }</span>
+
+<span class="fc" id="L58">    override suspend fun existeUsername(username: String): Boolean = usuarios.value.any { it.username == username }</span>
+
+<span class="fc" id="L60">    override suspend fun existeCorreo(correo: String): Boolean = usuarios.value.any { it.correo == correo }</span>
+
+    override fun solicitudesPendientes(): Flow&lt;List&lt;Usuario&gt;&gt; =
+<span class="fc" id="L63">        usuarios.map { lista -&gt; lista.filter { it.solicitudCreador == EstadoSolicitud.PENDIENTE }.sortedBy { it.solicitadoEn } }</span>
+
+    override suspend fun resolverSolicitud(usuarioId: String, aprobar: Boolean, adminId: String, fecha: Long): Usuario? {
+<span class="pc bpc" id="L66" title="2 of 6 branches missed.">        val usuario = usuarios.value.find { it.id == usuarioId } ?: return null</span>
+        //igual que Room: solo se resuelve si sigue pendiente (EXC-09)
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (usuario.solicitudCreador != EstadoSolicitud.PENDIENTE) return null</span>
+<span class="fc" id="L69">        val resuelto = usuario.copy(</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            rol = if (aprobar) RolUsuario.CREADOR else RolUsuario.CLIENTE,</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            solicitudCreador = if (aprobar) EstadoSolicitud.APROBADA else EstadoSolicitud.RECHAZADA,</span>
+<span class="fc" id="L72">            solicitudResueltaEn = fecha,</span>
+<span class="fc" id="L73">            solicitudResueltaPor = adminId</span>
+        )
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        usuarios.update { lista -&gt; lista.map { if (it.id == usuarioId) resuelto else it } }</span>
+<span class="fc" id="L76">        return resuelto</span>
+    }
+
+<span class="fc" id="L79">    override suspend fun todos(): List&lt;Usuario&gt; = usuarios.value</span>
+
+    override suspend fun cambiarUsername(usuarioId: String, username: String): Boolean {
+<span class="pc bpc" id="L82" title="4 of 6 branches missed.">        if (usuarios.value.any { it.username == username &amp;&amp; it.id != usuarioId }) return false</span>
+<span class="fc" id="L83">        actualizar(usuarioId) { it.copy(username = username) }</span>
+<span class="fc" id="L84">        return true</span>
+    }
+
+    override suspend fun cambiarClave(usuarioId: String, actual: String, nueva: String): Boolean {
+<span class="pc bpc" id="L88" title="2 of 6 branches missed.">        val usuario = usuarios.value.find { it.id == usuarioId } ?: return false</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!HashContrasena.verificar(actual, usuario.claveHash, usuario.claveSal)) return false</span>
+<span class="fc" id="L90">        val hash = HashContrasena.hashear(nueva)</span>
+<span class="fc" id="L91">        actualizar(usuarioId) { it.copy(claveHash = hash.hash, claveSal = hash.sal) }</span>
+<span class="fc" id="L92">        return true</span>
+    }
+
+    //cambia el usuario en la lista y, si es el conectado, también en la sesión (como el JOIN de Room)
+    private fun actualizar(usuarioId: String, cambio: (Usuario) -&gt; Usuario) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        usuarios.update { lista -&gt; lista.map { if (it.id == usuarioId) cambio(it) else it } }</span>
+<span class="pc bpc" id="L98" title="3 of 6 branches missed.">        sesion.value?.takeIf { it.id == usuarioId }?.let { sesion.value = cambio(it) }</span>
+<span class="fc" id="L99">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

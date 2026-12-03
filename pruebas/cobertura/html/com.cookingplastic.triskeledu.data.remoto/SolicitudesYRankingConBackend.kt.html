@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SolicitudesYRankingConBackend.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">SolicitudesYRankingConBackend.kt</span></div><h1>SolicitudesYRankingConBackend.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import com.cookingplastic.triskeledu.data.local.dao.UsuarioDao
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.security.HashContrasena
+import com.cookingplastic.triskeledu.data.simulacion.ResultadoSolicitud
+import com.cookingplastic.triskeledu.data.simulacion.SolicitudesRepository
+import com.cookingplastic.triskeledu.ui.screens.ranking.FilaRanking
+import com.cookingplastic.triskeledu.ui.screens.ranking.PeriodoRanking
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+//ADM-10 y RN-29: las solicitudes de creador las responde el administrador contra ms-usuarios, que evita que
+//dos administradores respondan la misma (409, EXC-09). La notificación al usuario la sigue dejando la versión
+//local (SolicitudesSimuladas), que recibe aquí como &quot;local&quot;
+<span class="fc" id="L20">class SolicitudesConBackend(</span>
+<span class="fc" id="L21">    private val local: SolicitudesRepository,</span>
+<span class="fc" id="L22">    private val dao: UsuarioDao,</span>
+<span class="fc" id="L23">    private val api: BackendApi</span>
+) : SolicitudesRepository by local {
+
+    //P22 muestra lo de Room; al abrirla se traen del servidor las cuentas pendientes que este teléfono no conoce.
+    //Sin conexión se muestran las que ya estaban guardadas
+<span class="fc" id="L28">    override fun pendientes(): Flow&lt;List&lt;Usuario&gt;&gt; = local.pendientes().onStart {</span>
+<span class="fc" id="L29">        try {</span>
+<span class="fc" id="L30">            llamar { api.solicitudesPendientes() }.forEach { dto -&gt;</span>
+<span class="fc" id="L31">                val existente = dao.buscarPorId(dto.id)</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">                if (existente == null) {</span>
+                    //cuenta creada en otro teléfono: su contraseña no se conoce, así que la copia local queda con una
+                    //clave al azar (no puede iniciar sesión sin conexión en este teléfono, pero sí con el servidor)
+<span class="fc" id="L35">                    val azar = withContext(Dispatchers.Default) { HashContrasena.hashear(UUID.randomUUID().toString()) }</span>
+<span class="fc" id="L36">                    dao.guardarUsuario(dto.aUsuario(azar.hash, azar.sal))</span>
+                } else {
+<span class="fc" id="L38">                    dao.guardarUsuario(dto.aUsuario(existente.claveHash, existente.claveSal))</span>
+                }
+<span class="fc" id="L40">            }</span>
+<span class="nc" id="L41">        } catch (e: CancellationException) {</span>
+<span class="nc" id="L42">            throw e</span>
+<span class="fc" id="L43">        } catch (e: Exception) {</span>
+            //EXC-06: sin servidor queda la lista local
+        }
+<span class="fc" id="L46">    }</span>
+
+<span class="fc" id="L48">    override suspend fun aprobar(usuarioId: String, adminId: String) = responder(usuarioId, adminId, aprobar = true)</span>
+
+<span class="fc" id="L50">    override suspend fun rechazar(usuarioId: String, adminId: String) = responder(usuarioId, adminId, aprobar = false)</span>
+
+<span class="pc" id="L52">    private suspend fun responder(usuarioId: String, adminId: String, aprobar: Boolean): ResultadoSolicitud {</span>
+<span class="fc" id="L53">        try {</span>
+<span class="pc bpc" id="L54" title="1 of 4 branches missed.">            llamar { if (aprobar) api.aprobarSolicitud(usuarioId) else api.rechazarSolicitud(usuarioId) }</span>
+<span class="fc" id="L55">        } catch (e: ErrorBackend) {</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">            if (e.codigo == 409) return ResultadoSolicitud.YA_RESPONDIDA</span>
+<span class="nc" id="L57">            throw e</span>
+        }
+        //el servidor ya la resolvió: se refleja en Room y se deja la notificación al usuario
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        if (aprobar) local.aprobar(usuarioId, adminId) else local.rechazar(usuarioId, adminId)</span>
+<span class="fc" id="L61">        return ResultadoSolicitud.RESUELTA</span>
+    }
+}
+
+//LUG-06 (P20): el ranking de todos los usuarios lo calcula ms-progreso. El teléfono solo conoce a sus usuarios,
+//así que sin servidor el RankingViewModel vuelve a calcularlo con lo que hay en Room
+<span class="fc" id="L67">class RankingServidor(private val api: BackendApi) {</span>
+
+<span class="fc" id="L69">    suspend fun ranking(periodo: PeriodoRanking, usuarioActualId: String?, cantidad: Int): Pair&lt;List&lt;FilaRanking&gt;, FilaRanking?&gt; {</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        val respuesta = llamar { api.ranking(if (periodo == PeriodoRanking.ESTE_MES) &quot;MES&quot; else &quot;SIEMPRE&quot;) }</span>
+<span class="fc" id="L71">        val primeros = respuesta.filas.take(cantidad).map { it.aFila(usuarioActualId) }</span>
+        //&quot;···&quot; y su fila: solo si el usuario conectado no aparece entre los primeros
+<span class="fc bfc" id="L73" title="All 6 branches covered.">        val suya = respuesta.miPosicion?.takeIf { mia -&gt; primeros.none { it.usuarioId == mia.usuarioId } }?.aFila(usuarioActualId)</span>
+<span class="fc" id="L74">        return primeros to suya</span>
+    }
+
+<span class="fc" id="L77">    private fun FilaRankingDto.aFila(actual: String?) = FilaRanking(</span>
+<span class="fc" id="L78">        posicion = posicion,</span>
+<span class="fc" id="L79">        usuarioId = usuarioId,</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        username = username ?: &quot;Usuario&quot;,</span>
+<span class="fc" id="L81">        puntos = puntos,</span>
+<span class="fc" id="L82">        esActual = usuarioId == actual</span>
+<span class="fc" id="L83">    )</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

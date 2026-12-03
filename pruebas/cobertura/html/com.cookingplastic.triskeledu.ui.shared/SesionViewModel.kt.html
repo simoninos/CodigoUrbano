@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SesionViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.shared</a> &gt; <span class="el_source">SesionViewModel.kt</span></div><h1>SesionViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.shared
+
+import com.cookingplastic.triskeledu.data.remoto.mensajeParaUsuario
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.local.DatosPrueba
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.data.simulacion.SolicitudesRepository
+import com.cookingplastic.triskeledu.domain.rules.ReglaNivel
+import com.cookingplastic.triskeledu.domain.rules.Validaciones
+import com.cookingplastic.triskeledu.domain.rules.primerCampoConError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//aquí empezamos a ver
+//Recibe a usuarioRepository que esté en el momento (Hoy Fake, próximamente el de Room)
+// poner que sea ViewModel() permite que la pantalla se adapte y que no se reinicie de 0
+<span class="fc" id="L30">class SesionViewModel(</span>
+<span class="fc" id="L31">    private val usuarioRepository: UsuarioRepository,</span>
+    //ACC-08: el nivel de cada usuario de prueba sale de su progreso
+    progresoRepository: ProgresoRepository,
+    //RN-29: al entrar, avisa si un administrador respondió su solicitud de creador
+<span class="fc" id="L35">    private val solicitudesRepository: SolicitudesRepository? = null</span>
+<span class="fc" id="L36">) : ViewModel() {</span>
+
+    //_estado privado pero mutable para que así solo ViewModel escriba
+<span class="fc" id="L39">    private val _estado = MutableStateFlow(SesionUiState())</span>
+    //Arriba hay un SesionUiState que el que se construyó anteriormente vacío como molde para la pantalla
+//estado es público y de solo lectura, así la pantalla lo ve pero no cambia nada
+<span class="fc" id="L42">    val estado: StateFlow&lt;SesionUiState&gt; = _estado.asStateFlow()</span>
+
+   //se ejecuta solo una vez e inicia una tarea de segundo plano
+<span class="fc" id="L45">    init {</span>
+<span class="fc" id="L46">        viewModelScope.launch {      usuarioRepository.usuarioActual().collect { usuario -&gt;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                _estado.update { it.copy(sesionIniciada = usuario != null, sesionComprobada = true) } //collect queda escuchando el Flow del repositorio y también si es que la sesion ya estaba iniciada</span>
+<span class="fc" id="L48">            }</span>
+<span class="nc" id="L49">        }</span>
+        //una fila por usuario de prueba con su nivel; se actualiza si alguien suma puntos
+<span class="fc" id="L51">        viewModelScope.launch {</span>
+<span class="fc" id="L52">            val usuarios = DatosPrueba.usuarios</span>
+<span class="fc" id="L53">            combine(usuarios.map { progresoRepository.totalPuntos(it.id) }) { puntos -&gt;</span>
+<span class="fc" id="L54">                usuarios.mapIndexed { i, u -&gt;</span>
+<span class="fc" id="L55">                    val enRevision = u.solicitudCreador == EstadoSolicitud.PENDIENTE</span>
+<span class="fc" id="L56">                    UsuarioDemo(</span>
+<span class="fc" id="L57">                        username = u.username,</span>
+<span class="fc" id="L58">                        correo = u.correo,</span>
+<span class="fc" id="L59">                        rol = u.rol,</span>
+                        //el administrador no tiene nivel (LVL-05)
+<span class="fc" id="L61">                        nivel = if (enRevision || u.rol == RolUsuario.ADMINISTRADOR) null else ReglaNivel.numeroDesde(puntos[i]),</span>
+<span class="fc" id="L62">                        enRevision = enRevision</span>
+<span class="fc" id="L63">                    )</span>
+<span class="fc" id="L64">                }</span>
+<span class="fc" id="L65">            }.collect { demo -&gt; _estado.update { it.copy(usuariosDemo = demo) } }</span>
+<span class="nc" id="L66">        }</span>
+<span class="fc" id="L67">    }</span>
+
+   //ahora lo que hay en sesionUiEvent se escribirá aquí
+    fun onEvent(evento: SesionUiEvent) {
+<span class="fc" id="L71">        when (evento) {</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            is SesionUiEvent.OnCorreoChange -&gt; _estado.update {</span>
+<span class="fc" id="L73">                it.copy(</span>
+<span class="fc" id="L74">                    correo = evento.valor,</span>
+<span class="fc" id="L75">                    errorCorreo = Validaciones.validarCorreo(evento.valor.trim()),</span>
+<span class="fc" id="L76">                    mensajeError = null</span>
+<span class="fc" id="L77">                )</span>
+            }
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            is SesionUiEvent.OnClaveChange -&gt; _estado.update {</span>
+<span class="fc" id="L80">                it.copy(</span>
+<span class="fc" id="L81">                    clave = evento.valor,</span>
+<span class="fc" id="L82">                    errorClave = Validaciones.validarClaveLogin(evento.valor),</span>
+<span class="fc" id="L83">                    mensajeError = null</span>
+<span class="fc" id="L84">                )</span>
+            }
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            SesionUiEvent.OnIniciarSesion -&gt; iniciarSesion()</span>
+            //solo rellena: el usuario igual toca &quot;Iniciar sesión&quot;
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">            is SesionUiEvent.OnAccesoRapido -&gt; _estado.update {</span>
+<span class="fc" id="L89">                it.copy(</span>
+<span class="fc" id="L90">                    correo = evento.correo,</span>
+<span class="fc" id="L91">                    clave = DatosPrueba.CLAVE_DE_PRUEBA,</span>
+<span class="fc" id="L92">                    errorCorreo = null,</span>
+<span class="fc" id="L93">                    errorClave = null,</span>
+<span class="fc" id="L94">                    mensajeError = null</span>
+<span class="fc" id="L95">                )</span>
+            }
+<span class="nc" id="L97">            SesionUiEvent.OnSolicitudPendienteVista -&gt; _estado.update { it.copy(solicitudPendiente = false) }</span>
+        }
+<span class="fc" id="L99">    }</span>
+
+    private fun iniciarSesion() {
+        //toma el estado de ese momemto y hace las comparaciones
+<span class="fc" id="L103">        val actual = _estado.value</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        if (actual.cargando) return</span>
+
+        //RN-18: se revisan los dos campos aunque no se hayan tocado; con errores no se envía
+<span class="fc" id="L107">        val errorCorreo = Validaciones.validarCorreo(actual.correo.trim())</span>
+<span class="fc" id="L108">        val errorClave = Validaciones.validarClaveLogin(actual.clave)</span>
+<span class="fc" id="L109">        val primero = primerCampoConError(CampoSesion.CORREO to errorCorreo, CampoSesion.CLAVE to errorClave)</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (primero != null) {</span>
+<span class="fc" id="L111">            _estado.update {</span>
+<span class="fc" id="L112">                it.copy(errorCorreo = errorCorreo, errorClave = errorClave, campoConError = primero, intentoEnvio = it.intentoEnvio + 1)</span>
+            }
+<span class="fc" id="L114">            return</span>
+        }
+
+<span class="fc" id="L117">        viewModelScope.launch {</span>
+<span class="fc" id="L118">            _estado.update { it.copy(cargando = true, mensajeError = null) }</span>
+<span class="fc" id="L119">            try {</span>
+<span class="fc" id="L120">                val usuario = usuarioRepository.iniciarSesion(actual.correo.trim().lowercase(), actual.clave)</span>
+<span class="fc" id="L121">                _estado.update {</span>
+<span class="fc" id="L122">                    it.copy(</span>
+<span class="fc" id="L123">                        cargando = false,</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">                        mensajeError = if (usuario == null) &quot;Correo o contraseña incorrectos&quot; else null,</span>
+                        //RN-29: la cuenta en revisión no entra; se muestra P23
+<span class="fc bfc" id="L126" title="All 6 branches covered.">                        solicitudPendiente = usuario?.solicitudCreador == EstadoSolicitud.PENDIENTE</span>
+<span class="fc" id="L127">                    )</span>
+                }
+                //SIM-02: la app consulta su solicitud al entrar y muestra la respuesta como notificación
+<span class="pc bpc" id="L130" title="1 of 4 branches missed.">                if (usuario != null &amp;&amp; usuario.solicitudResueltaEn != null) avisarRespuesta(usuario.id)</span>
+<span class="nc" id="L131">            } catch (e: Exception) {</span>
+<span class="nc" id="L132">                _estado.update {</span>
+<span class="nc" id="L133">                    it.copy(cargando = false, mensajeError = e.mensajeParaUsuario(&quot;No se pudo iniciar sesión, intenta de nuevo&quot;))</span>
+                }
+            }
+<span class="fc" id="L136">        }</span>
+<span class="fc" id="L137">    }</span>
+
+    //Crea los ViewModel pero...
+    //si el aviso falla, la respuesta igual queda en el historial de notificaciones
+    private fun avisarRespuesta(usuarioId: String) {
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        val solicitudes = solicitudesRepository ?: return</span>
+<span class="nc" id="L143">        viewModelScope.launch {</span>
+<span class="nc" id="L144">            try {</span>
+<span class="nc" id="L145">                solicitudes.avisarRespuesta(usuarioId)</span>
+<span class="nc" id="L146">            } catch (e: Exception) {</span>
+                //nada que mostrar en el login
+            }
+<span class="nc" id="L149">        }</span>
+<span class="nc" id="L150">    }</span>
+
+    companion object {
+        //con factory le damos el relleno de los constructores vacíos
+<span class="pc" id="L154">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L155">            initializer {</span>
+<span class="nc" id="L156">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L157">                SesionViewModel(app.container.usuarioRepository, RepositoriosProgreso.progreso(app), app.container.solicitudesRepository)</span>
+            }
+<span class="fc" id="L159">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

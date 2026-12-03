@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SesionUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.shared</a> &gt; <span class="el_source">SesionUiState.kt</span></div><h1>SesionUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.shared
+
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+
+//Empezamos a iniciarlizar lo que de verá en inicio de sesion
+<span class="fc" id="L6">data class SesionUiState(</span>
+    //Van vacíos para simular la pantalla recién abierta
+<span class="fc" id="L8">    val correo: String = &quot;&quot;,</span>
+<span class="fc" id="L9">    val clave: String = &quot;&quot;,</span>
+<span class="fc" id="L10">    val errorCorreo: String? = null,</span>
+<span class="fc" id="L11">    val errorClave: String? = null,</span>
+<span class="fc" id="L12">    val mensajeError: String? = null,</span>
+<span class="fc" id="L13">    val cargando: Boolean = false,</span>
+<span class="fc" id="L14">    val sesionIniciada: Boolean = false,</span>
+    //false hasta que se sabe si había sesión guardada: así la bienvenida no aparece un instante antes del mapa
+<span class="pc" id="L16">    val sesionComprobada: Boolean = false,</span>
+    //RN-29: la cuenta tiene la solicitud de creador pendiente; se navega a P23 en vez del mapa
+<span class="fc" id="L18">    val solicitudPendiente: Boolean = false,</span>
+    //RN-18: cambia en cada toque con errores, para llevar el foco al primero
+<span class="fc" id="L20">    val intentoEnvio: Int = 0,</span>
+<span class="fc" id="L21">    val campoConError: CampoSesion? = null,</span>
+    //ACC-08: acceso rápido para la demo
+<span class="fc" id="L23">    val usuariosDemo: List&lt;UsuarioDemo&gt; = emptyList()</span>
+<span class="fc" id="L24">) {</span>
+    //usar get permite que se vata calculando, así se actualiza siempre
+    //ya no deshabilita el botón: solo decide si se ve atenuado (RN-18)
+    val puedeIniciar: Boolean
+<span class="pc bpc" id="L28" title="2 of 8 branches missed.">        get() = correo.isNotBlank() &amp;&amp; clave.isNotBlank() &amp;&amp;</span>
+<span class="pc bpc" id="L29" title="1 of 6 branches missed.">                errorCorreo == null &amp;&amp; errorClave == null &amp;&amp; !cargando</span>
+}
+
+<span class="fc" id="L32">enum class CampoSesion { CORREO, CLAVE }</span>
+
+//Una fila del acceso rápido: nivel null para el administrador y para la cuenta en revisión
+<span class="fc" id="L35">data class UsuarioDemo(</span>
+<span class="fc" id="L36">    val username: String,</span>
+<span class="pc" id="L37">    val correo: String,</span>
+<span class="fc" id="L38">    val rol: RolUsuario,</span>
+<span class="fc" id="L39">    val nivel: Int?,</span>
+<span class="pc" id="L40">    val enRevision: Boolean</span>
+) {
+    //&quot;camila_explora · Nvl 3&quot; o &quot;pendiente_demo · En revisión&quot;
+    val etiqueta: String
+<span class="fc" id="L44">        get() = when {</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            enRevision -&gt; &quot;$username · En revisión&quot;</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            nivel != null -&gt; &quot;$username · Nvl $nivel&quot;</span>
+<span class="fc" id="L47">            else -&gt; username</span>
+<span class="fc" id="L48">        }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

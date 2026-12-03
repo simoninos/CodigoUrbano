@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CapsulaEditarUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.creador</a> &gt; <span class="el_source">CapsulaEditarUiState.kt</span></div><h1>CapsulaEditarUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.creador
+
+import com.cookingplastic.triskeledu.data.model.CategoriaCapsula
+import com.cookingplastic.triskeledu.data.model.EstadoCapsula
+import com.cookingplastic.triskeledu.domain.rules.ValidacionCapsula
+
+//Campos de P18 en el orden de la pantalla (RN-18: el foco va al primero con error)
+<span class="fc" id="L8">enum class CampoCapsula { TITULO, DESCRIPCION, CATEGORIA, ENLACE, DURACION }</span>
+
+//CRE-06: guardar cambios de una cápsula que ya existía y eliminar un borrador piden confirmación
+<span class="fc" id="L11">enum class ConfirmacionCapsula { GUARDAR, ELIMINAR }</span>
+
+//P18 · Crear o editar cápsula (CRE-02, CRE-06)
+<span class="fc" id="L14">data class CapsulaEditarUiState(</span>
+    //null mientras es nueva; se llena al guardarla por primera vez
+<span class="pc" id="L16">    val capsulaId: String? = null,</span>
+<span class="fc" id="L17">    val estadoCapsula: EstadoCapsula = EstadoCapsula.BORRADOR,</span>
+<span class="fc" id="L18">    val titulo: String = &quot;&quot;,</span>
+<span class="fc" id="L19">    val descripcion: String = &quot;&quot;,</span>
+<span class="fc" id="L20">    val categoria: CategoriaCapsula? = null,</span>
+<span class="fc" id="L21">    val enlace: String = &quot;&quot;,</span>
+    //en segundos, como texto para poder escribirlo
+<span class="fc" id="L23">    val duracion: String = &quot;&quot;,</span>
+<span class="fc" id="L24">    val errorTitulo: String? = null,</span>
+<span class="pc" id="L25">    val errorDescripcion: String? = null,</span>
+<span class="fc" id="L26">    val errorCategoria: String? = null,</span>
+<span class="fc" id="L27">    val errorEnlace: String? = null,</span>
+<span class="fc" id="L28">    val errorDuracion: String? = null,</span>
+<span class="fc" id="L29">    val intentoEnvio: Int = 0,</span>
+<span class="fc" id="L30">    val campoConError: CampoCapsula? = null,</span>
+<span class="fc" id="L31">    val confirmacion: ConfirmacionCapsula? = null,</span>
+<span class="fc" id="L32">    val guardando: Boolean = false,</span>
+    //guardada o eliminada: la pantalla vuelve atrás
+<span class="fc" id="L34">    val terminada: Boolean = false,</span>
+    //&quot;Probar video&quot;: la cápsula ya se guardó y se abre P18-B con este id
+<span class="fc" id="L36">    val abrirVistaPrevia: String? = null,</span>
+<span class="pc" id="L37">    val mensajeError: String? = null,</span>
+<span class="pc" id="L38">    val cargando: Boolean = false</span>
+<span class="fc" id="L39">) {</span>
+    val esNueva: Boolean
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        get() = capsulaId == null</span>
+
+    //CRE-06: solo un borrador que ya existe se puede eliminar
+    val puedeEliminar: Boolean
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">        get() = !esNueva &amp;&amp; estadoCapsula == EstadoCapsula.BORRADOR</span>
+
+    //RN-18: el botón se ve atenuado mientras falte algo
+    val completa: Boolean
+<span class="nc bnc" id="L49" title="All 2 branches missed.">        get() = ValidacionCapsula.validarTitulo(titulo) == null &amp;&amp;</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">            ValidacionCapsula.validarDescripcion(descripcion) == null &amp;&amp;</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">            ValidacionCapsula.validarCategoria(categoria) == null &amp;&amp;</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">            ValidacionCapsula.validarEnlace(enlace) == null &amp;&amp;</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">            ValidacionCapsula.validarDuracion(duracion) == null</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

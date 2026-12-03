@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:42.852Z" hostname="SIMONINOS" time="0.041">
+  <properties/>
+  <testcase name="sinSesionNoSeGuarda" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.013"/>
+  <testcase name="yaDescubiertoSeRevisaAntesQueLaDistancia" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.002"/>
+  <testcase name="qrDesconocidoOInactivoNoDesbloquea" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.008"/>
+  <testcase name="enElBordeDeLos100Metros" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.002"/>
+  <testcase name="escanearDosVecesNoSumaDeNuevo" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.002"/>
+  <testcase name="padreAlonsoDeOvalleEstaActivoConSuQrNuevo" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.01"/>
+  <testcase name="cercaDeLaMonedaSeDesbloqueaYSuma10" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.002"/>
+  <testcase name="lejosNoSeDesbloqueaNiSuma" classname="com.cookingplastic.triskeledu.ui.screens.escanear.EscanearViewModelTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

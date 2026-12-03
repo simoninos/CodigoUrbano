@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MisLugaresViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.mislugares</a> &gt; <span class="el_source">MisLugaresViewModel.kt</span></div><h1>MisLugaresViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.mislugares
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.location.distanciaEnMetros
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.PUNTOS_MAXIMOS_LUGAR
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.estaCompletado
+import com.cookingplastic.triskeledu.data.model.puntosTotales
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.navigation.PedidoMapa
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+//Un lugar escaneado hace menos de un día se muestra como &quot;Recién descubierto&quot;
+private const val UN_DIA_MS = 24 * 60 * 60 * 1000L
+
+//Lo que eligió el usuario: filtro, orden y la vista abierta (P07-A a P07-D)
+<span class="fc" id="L37">private data class Opciones(</span>
+<span class="fc" id="L38">    val filtro: FiltroLugares = FiltroLugares.TODOS,</span>
+<span class="fc" id="L39">    val orden: OrdenLugares = OrdenLugares.RECIENTES,</span>
+<span class="fc" id="L40">    val vista: VistaDescubrimientos = VistaDescubrimientos.LUGARES</span>
+<span class="fc" id="L41">)</span>
+
+//Recibe las fuentes de datos: el progreso (Catalina), el usuario conectado (Gabriel),
+//la lista de lugares activos (obtenerActivos() de PuntoInteresRepository, de Simon) y las cápsulas
+<span class="pc" id="L45">class MisLugaresViewModel(</span>
+<span class="fc" id="L46">    private val progresoRepository: ProgresoRepository,</span>
+<span class="fc" id="L47">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="fc" id="L48">    private val puntosActivos: Flow&lt;List&lt;PuntoInteres&gt;&gt;,</span>
+<span class="pc" id="L49">    private val capsulas: Flow&lt;List&lt;Capsula&gt;&gt; = flowOf(emptyList()),</span>
+    //LUG-03: el pedido para abrir el mapa en un lugar
+<span class="pc" id="L51">    private val pedidoMapa: PedidoMapa = PedidoMapa()</span>
+<span class="pc" id="L52">) : ViewModel() {</span>
+
+<span class="fc" id="L54">    private val _estado = MutableStateFlow(MisLugaresUiState())</span>
+<span class="fc" id="L55">    val estado: StateFlow&lt;MisLugaresUiState&gt; = _estado.asStateFlow()</span>
+
+<span class="fc" id="L57">    private val opciones = MutableStateFlow(Opciones())</span>
+
+    //cada vez que cambia el usuario conectado, se pasa a escuchar el progreso de ese usuario
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val progreso: Flow&lt;List&lt;ProgresoPunto&gt;&gt; =
+<span class="fc" id="L62">        usuarioRepository.usuarioActual().flatMapLatest { usuario -&gt;</span>
+<span class="fc" id="L63">            if (usuario == null) flowOf(emptyList()) else progresoRepository.progresoDe(usuario.id)</span>
+        }
+
+<span class="fc" id="L66">    init {</span>
+<span class="fc" id="L67">        viewModelScope.launch {</span>
+            //combine junta las fuentes: si cualquiera cambia (por ejemplo, al escanear o ver una cápsula),
+            //se vuelve a armar la pantalla al instante (LUG-01)
+<span class="fc" id="L70">            combine(puntosActivos, progreso, capsulas, opciones) { puntos, filas, listaCapsulas, elegidas -&gt;</span>
+<span class="fc" id="L71">                armarMisLugares(puntos, filas, elegidas.filtro, elegidas.orden, System.currentTimeMillis(), listaCapsulas, elegidas.vista)</span>
+            }
+<span class="fc" id="L73">                .catch { error -&gt;</span>
+<span class="nc" id="L74">                    _estado.update { it.copy(cargando = false, mensajeError = &quot;No se pudieron cargar tus lugares&quot;) }</span>
+<span class="nc" id="L75">                }</span>
+                //irAlMapa es de la pantalla: no se pierde al recalcular
+<span class="fc" id="L77">                .collect { nuevo -&gt; _estado.update { nuevo.copy(irAlMapa = it.irAlMapa) } }</span>
+<span class="nc" id="L78">        }</span>
+<span class="fc" id="L79">    }</span>
+
+    fun onEvent(evento: MisLugaresUiEvent) {
+<span class="fc" id="L82">        when (evento) {</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">            is MisLugaresUiEvent.OnFiltroChange -&gt; opciones.update { it.copy(filtro = evento.filtro) }</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">            is MisLugaresUiEvent.OnOrdenChange -&gt; opciones.update { it.copy(orden = evento.orden) }</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            is MisLugaresUiEvent.OnVistaChange -&gt; opciones.update { it.copy(vista = evento.vista) }</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            is MisLugaresUiEvent.OnVerEnMapa -&gt; {</span>
+<span class="fc" id="L87">                pedidoMapa.centrarEn(evento.puntoId)</span>
+<span class="fc" id="L88">                _estado.update { it.copy(irAlMapa = true) }</span>
+            }
+<span class="fc" id="L90">            MisLugaresUiEvent.OnMapaAbierto -&gt; _estado.update { it.copy(irAlMapa = false) }</span>
+        }
+<span class="fc" id="L92">    }</span>
+
+    companion object {
+<span class="pc" id="L95">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L96">            initializer {</span>
+<span class="nc" id="L97">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L98">                MisLugaresViewModel(</span>
+<span class="nc" id="L99">                    progresoRepository = RepositoriosProgreso.progreso(app),</span>
+<span class="nc" id="L100">                    usuarioRepository = app.container.usuarioRepository,</span>
+<span class="nc" id="L101">                    puntosActivos = app.container.puntoInteresRepository.obtenerActivos(),</span>
+<span class="nc" id="L102">                    capsulas = app.container.capsulaRepository.capsulas(),</span>
+<span class="nc" id="L103">                    pedidoMapa = app.container.pedidoMapa</span>
+<span class="nc" id="L104">                )</span>
+            }
+<span class="fc" id="L106">        }</span>
+    }
+}
+
+//Arma todo lo que muestra Mis descubrimientos a partir de los datos.
+//No usa Android ni corrutinas: recibe listas y devuelve el estado, así se prueba fácil
+<span class="nc" id="L112">fun armarMisLugares(</span>
+    puntos: List&lt;PuntoInteres&gt;,
+    progreso: List&lt;ProgresoPunto&gt;,
+    filtro: FiltroLugares,
+    orden: OrdenLugares,
+    ahora: Long,
+<span class="nc" id="L118">    capsulas: List&lt;Capsula&gt; = emptyList(),</span>
+<span class="nc" id="L119">    vista: VistaDescubrimientos = VistaDescubrimientos.LUGARES</span>
+): MisLugaresUiState {
+    //para buscar rápido la fila de progreso de cada lugar: puntoId -&gt; fila
+<span class="fc" id="L122">    val progresoPorPunto = progreso.associateBy { it.puntoId }</span>
+<span class="fc" id="L123">    val capsulaPorId = capsulas.associateBy { it.id }</span>
+
+    //los lugares activos que el usuario ya escaneó, con su fila; Y de &quot;X de Y&quot; son los activos (LUG-01)
+<span class="fc bfc" id="L126" title="All 2 branches covered.">    val escaneados = puntos.mapNotNull { punto -&gt; progresoPorPunto[punto.id]?.let { punto to it } }</span>
+
+    //P07-A: solo los lugares que tienen fila de progreso están desbloqueados
+<span class="fc" id="L129">    val desbloqueados = escaneados.map { (punto, fila) -&gt;</span>
+<span class="fc" id="L130">        LugarDesbloqueado(</span>
+<span class="fc" id="L131">            puntoId = punto.id,</span>
+<span class="fc" id="L132">            nombre = punto.nombre,</span>
+<span class="fc" id="L133">            tipo = punto.tipo.descripcion,</span>
+<span class="fc" id="L134">            puntos = fila.puntosTotales(),</span>
+<span class="fc" id="L135">            maximo = PUNTOS_MAXIMOS_LUGAR,</span>
+<span class="fc" id="L136">            estado = when {</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">                fila.estaCompletado() -&gt; EstadoLugar.COMPLETADO</span>
+                //primero la cápsula; recién escaneado (menos de un día) se muestra como recién descubierto
+<span class="fc bfc" id="L139" title="All 4 branches covered.">                fila.capsulaVistaEn == null &amp;&amp; ahora - fila.escaneadoEn &lt; UN_DIA_MS -&gt; EstadoLugar.RECIEN_DESCUBIERTO</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">                fila.capsulaVistaEn == null -&gt; EstadoLugar.FALTA_CAPSULA</span>
+<span class="fc" id="L141">                else -&gt; EstadoLugar.FALTA_SELFIE</span>
+            },
+<span class="fc" id="L143">            escaneadoEn = fila.escaneadoEn</span>
+<span class="fc" id="L144">        )</span>
+    }
+<span class="fc" id="L146">    val completados = escaneados.filter { (_, fila) -&gt; fila.estaCompletado() }.map { it.first.id }.toSet()</span>
+<span class="fc" id="L147">    val puntosDe = escaneados.associate { (punto, fila) -&gt; punto.id to fila.puntosTotales() }</span>
+
+    //P07-B: solo las cápsulas de lugares escaneados (RN-23)
+<span class="fc" id="L150">    val capsulasDescubiertas = escaneados.mapNotNull { (punto, fila) -&gt;</span>
+<span class="pc bpc" id="L151" title="2 of 4 branches missed.">        val capsula = punto.capsulaId?.let { capsulaPorId[it] } ?: return@mapNotNull null</span>
+<span class="fc" id="L152">        CapsulaDescubierta(</span>
+<span class="fc" id="L153">            puntoId = punto.id,</span>
+<span class="fc" id="L154">            capsulaId = capsula.id,</span>
+<span class="fc" id="L155">            titulo = capsula.titulo,</span>
+<span class="fc" id="L156">            categoria = capsula.categoria.etiqueta,</span>
+<span class="fc" id="L157">            nombrePunto = punto.nombre,</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">            vista = fila.capsulaVistaEn != null,</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            fecha = fila.capsulaVistaEn ?: fila.escaneadoEn</span>
+<span class="fc" id="L160">        )</span>
+    }
+
+    //P07-C: cada QR con la distancia a la que se escaneó
+<span class="fc" id="L164">    val qrs = escaneados.map { (punto, fila) -&gt;</span>
+<span class="fc" id="L165">        QrEscaneado(</span>
+<span class="fc" id="L166">            puntoId = punto.id,</span>
+<span class="fc" id="L167">            nombre = punto.nombre,</span>
+<span class="fc" id="L168">            escaneadoEn = fila.escaneadoEn,</span>
+<span class="fc" id="L169">            distanciaMetros = distanciaEnMetros(fila.escaneoUbicacion, punto.ubicacion).roundToInt()</span>
+<span class="fc" id="L170">        )</span>
+    }
+
+    //P07-D: solo las selfies que ya tomó
+<span class="fc" id="L174">    val selfies = escaneados.mapNotNull { (punto, fila) -&gt;</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        val tomadaEn = fila.selfieEn ?: return@mapNotNull null</span>
+<span class="fc" id="L176">        SelfieTomada(puntoId = punto.id, nombre = punto.nombre, selfieUri = fila.selfieUri, selfieEn = tomadaEn)</span>
+    }
+
+    //LUG-03: lo que falta en la vista abierta. Las selfies cuentan los lugares sin selfie;
+    //las demás, los lugares que todavía no escanea
+<span class="fc" id="L181">    val porDescubrir = puntos</span>
+<span class="fc" id="L182">        .filter { punto -&gt;</span>
+<span class="fc" id="L183">            val fila = progresoPorPunto[punto.id]</span>
+<span class="fc bfc" id="L184" title="All 8 branches covered.">            if (vista == VistaDescubrimientos.SELFIES) fila?.selfieEn == null else fila == null</span>
+        }
+<span class="fc" id="L186">        .map { LugarPorDescubrir(puntoId = it.id, nombre = it.nombre) }</span>
+<span class="fc" id="L187">        .sortedBy { it.nombre }</span>
+
+<span class="fc" id="L189">    return MisLugaresUiState(</span>
+        //los totales cuentan todo lo ganado, sin importar el filtro elegido
+<span class="fc bfc" id="L191" title="All 2 branches covered.">        totalPuntos = progreso.sumOf { it.puntosTotales() },</span>
+<span class="fc" id="L192">        lugaresEscaneados = escaneados.size,</span>
+<span class="fc" id="L193">        totalLugares = puntos.size,</span>
+<span class="fc" id="L194">        qrEscaneados = escaneados.size,</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        capsulasVistas = escaneados.count { (_, fila) -&gt; fila.capsulaVistaEn != null },</span>
+<span class="fc" id="L196">        selfiesTomadas = selfies.size,</span>
+<span class="fc" id="L197">        vista = vista,</span>
+<span class="fc" id="L198">        desbloqueados = desbloqueados</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">            .filter { lugar -&gt; pasaFiltro(filtro, lugar.estado == EstadoLugar.COMPLETADO) }</span>
+<span class="fc" id="L200">            .ordenar(orden, { it.escaneadoEn }, { it.nombre }, { it.puntos }),</span>
+<span class="fc" id="L201">        capsulas = capsulasDescubiertas</span>
+<span class="fc" id="L202">            .filter { pasaFiltro(filtro, it.vista) }</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">            .ordenar(orden, { it.fecha }, { it.titulo }, { puntosDe[it.puntoId] ?: 0 }),</span>
+<span class="fc" id="L204">        qrs = qrs</span>
+<span class="fc" id="L205">            .filter { pasaFiltro(filtro, it.puntoId in completados) }</span>
+<span class="pc bpc" id="L206" title="1 of 2 branches missed.">            .ordenar(orden, { it.escaneadoEn }, { it.nombre }, { puntosDe[it.puntoId] ?: 0 }),</span>
+<span class="fc" id="L207">        selfies = selfies</span>
+<span class="fc" id="L208">            .filter { pasaFiltro(filtro, it.puntoId in completados) }</span>
+<span class="pc bnc" id="L209" title="All 2 branches missed.">            .ordenar(orden, { it.selfieEn }, { it.nombre }, { puntosDe[it.puntoId] ?: 0 }),</span>
+<span class="fc" id="L210">        porDescubrir = porDescubrir,</span>
+<span class="fc" id="L211">        filtro = filtro,</span>
+<span class="fc" id="L212">        orden = orden,</span>
+<span class="fc" id="L213">        cargando = false</span>
+    )
+}
+
+//&quot;En curso&quot; = lo que falta terminar; &quot;Completados&quot; = lo terminado
+<span class="fc bfc" id="L218" title="All 3 branches covered.">private fun pasaFiltro(filtro: FiltroLugares, terminado: Boolean): Boolean = when (filtro) {</span>
+<span class="fc" id="L219">    FiltroLugares.TODOS -&gt; true</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">    FiltroLugares.EN_CURSO -&gt; !terminado</span>
+<span class="fc" id="L221">    FiltroLugares.COMPLETADOS -&gt; terminado</span>
+<span class="fc" id="L222">}</span>
+
+//el mismo orden para las cuatro listas: cada una dice cuál es su fecha, su nombre y sus puntos
+private fun &lt;T&gt; List&lt;T&gt;.ordenar(orden: OrdenLugares, fecha: (T) -&gt; Long, nombre: (T) -&gt; String, puntos: (T) -&gt; Int): List&lt;T&gt; =
+<span class="fc bfc" id="L226" title="All 3 branches covered.">    when (orden) {</span>
+<span class="fc" id="L227">        OrdenLugares.RECIENTES -&gt; sortedByDescending(fecha)</span>
+<span class="fc" id="L228">        OrdenLugares.NOMBRE -&gt; sortedBy(nombre)</span>
+<span class="fc" id="L229">        OrdenLugares.PUNTOS -&gt; sortedByDescending(puntos)</span>
+<span class="fc" id="L230">    }</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

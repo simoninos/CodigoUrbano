@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:45.449Z" hostname="SIMONINOS" time="0.183">
+  <properties/>
+  <testcase name="alAbrir_enLocal_siLaDeFabricaNoResponde_usaLocalhost_sinTocarElInterruptor" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.025"/>
+  <testcase name="enAutomatico_siLaGuardadaResponde_noBusca" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.031"/>
+  <testcase name="enAutomatico_siLaGuardadaNoResponde_buscaSola" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.012"/>
+  <testcase name="buscarDeNuevo_vuelveAPreguntar" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.008"/>
+  <testcase name="alAbrir_enLocal_muestraLaDeFabrica_sinBuscar" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.004"/>
+  <testcase name="apagarLocal_buscaEnLaRed_yUsaLaEncontrada" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.012"/>
+  <testcase name="encenderLocal_usaLaPrimeraLocalQueResponde" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.012"/>
+  <testcase name="enAutomatico_sinGuardadaQueResponda_niServidorEnLaRed_avisa" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.007"/>
+  <testcase name="abrirYCerrarElDialogo" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.004"/>
+  <testcase name="mientrasBusca_estadoBuscando" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.015"/>
+  <testcase name="apagarLocal_sinServidorEnLaRed_avisa_yQuedaEnAutomatico" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.013"/>
+  <testcase name="alAbrir_enLocal_sinBackend_avisa_yQuedaLaDeFabrica" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.006"/>
+  <testcase name="cambiarElInterruptor_cancelaLaBusquedaAnterior" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.02"/>
+  <testcase name="mostrar_quitaLaBarraFinal" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.001"/>
+  <testcase name="encenderLocal_sinRespuesta_quedaLaDeFabrica_yAvisa" classname="com.cookingplastic.triskeledu.ui.screens.login.ServidorViewModelTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:47.712Z" hostname="SIMONINOS" time="0.156">
+  <properties/>
+  <testcase name="esteMesCuentaCadaActividadEnElMesQueSeHizo" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.003"/>
+  <testcase name="enRangoSoloBloqueadoActivoA100MetrosOMenos" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.0"/>
+  <testcase name="conEmpateCompartenPosicion" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.0"/>
+  <testcase name="elViewModelCambiaDePeriodoYSigueLosPuntos" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.15"/>
+  <testcase name="ordenSiempreConElUsuarioActualAparte" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.001"/>
+  <testcase name="elAdministradorYLasCuentasEnRevisionNoAparecen" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.001"/>
+  <testcase name="siEstaEntreLosPrimerosSeDestacaAhiMismo" classname="com.cookingplastic.triskeledu.ui.screens.ranking.RankingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

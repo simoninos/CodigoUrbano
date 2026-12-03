@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EstadoServidor.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">EstadoServidor.kt</span></div><h1>EstadoServidor.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import okhttp3.Interceptor
+import okhttp3.Response
+import java.io.IOException
+
+//EXC-06: si el servidor responde o no. Lo actualiza cada llamada al backend (InterceptorEstado) y, mientras una
+//pantalla de edición está abierta, una consulta a /actuator/health cada pocos segundos. Las pantallas del
+//administrador y del creador lo usan para avisar y no dejar editar sin conexión
+<span class="fc" id="L18">class EstadoServidor(</span>
+<span class="fc" id="L19">    private val probar: suspend () -&gt; Boolean,</span>
+<span class="fc" id="L20">    private val cadaMs: Long = 10_000</span>
+<span class="fc" id="L21">) {</span>
+    //se parte suponiendo que hay conexión, para no mostrar el aviso antes de la primera respuesta
+<span class="fc" id="L23">    private val _conectado = MutableStateFlow(true)</span>
+<span class="fc" id="L24">    val conectado: StateFlow&lt;Boolean&gt; = _conectado.asStateFlow()</span>
+
+    fun informar(respondio: Boolean) {
+<span class="fc" id="L27">        _conectado.value = respondio</span>
+<span class="fc" id="L28">    }</span>
+
+<span class="fc bfc" id="L30" title="All 2 branches covered.">    suspend fun revisarAhora(): Boolean = probar().also { _conectado.value = it }</span>
+
+    //lanza SinServidor si el servidor no responde; para las escrituras que no llaman al servidor
+    suspend fun exigir() {
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (!revisarAhora()) throw SinServidor(IOException(&quot;sin respuesta&quot;), SIN_CONEXION_EDITAR)</span>
+<span class="nc" id="L35">    }</span>
+
+    //revisa mientras dure el alcance (el de la pantalla): al cerrarla, se detiene
+<span class="nc" id="L38">    fun vigilar(alcance: CoroutineScope): Job = alcance.launch {</span>
+<span class="nc bnc" id="L39" title="All 2 branches missed.">        while (isActive) {</span>
+<span class="nc" id="L40">            revisarAhora()</span>
+<span class="nc" id="L41">            delay(cadaMs)</span>
+        }
+<span class="nc" id="L43">    }</span>
+
+    companion object {
+        const val SIN_CONEXION_EDITAR = &quot;Sin conexión con el servidor: no se puede editar&quot;
+    }
+}
+
+//Cada respuesta del backend dice que hay conexión; cada error de red, que no
+<span class="fc" id="L51">class InterceptorEstado(private val estado: EstadoServidor) : Interceptor {</span>
+<span class="fc" id="L52">    override fun intercept(chain: Interceptor.Chain): Response = try {</span>
+<span class="fc" id="L53">        chain.proceed(chain.request()).also { estado.informar(true) }</span>
+<span class="fc" id="L54">    } catch (e: IOException) {</span>
+<span class="fc" id="L55">        estado.informar(false)</span>
+<span class="fc" id="L56">        throw e</span>
+<span class="fc" id="L57">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

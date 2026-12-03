@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminListaUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.admin</a> &gt; <span class="el_source">AdminListaUiState.kt</span></div><h1>AdminListaUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.admin
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.EstadoAdminPunto
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import java.text.Normalizer
+
+//P07-Admin · Mis lugares del administrador (LUG-05, ADM-01). Reemplaza a la pantalla 9
+<span class="fc" id="L9">data class AdminListaUiState(</span>
+<span class="fc" id="L10">    val puntos: List&lt;PuntoInteres&gt; = emptyList(),</span>
+    // RN-14: cápsula de cada punto por su id, para saber si está publicada
+<span class="fc" id="L12">    val capsulas: Map&lt;String, Capsula&gt; = emptyMap(),</span>
+    // RN-30: escaneos de cada punto (puntoId -&gt; cantidad); los que no están nunca se escanearon
+<span class="pc" id="L14">    val puntosConProgreso: Map&lt;String, Int&gt; = emptyMap(),</span>
+<span class="pc" id="L15">    val busqueda: String = &quot;&quot;,</span>
+    // null = Todos; si no, solo los de ese estado
+<span class="pc" id="L17">    val filtro: EstadoAdminPunto? = null,</span>
+    // Punto que espera la confirmación para eliminarse; null = no hay diálogo abierto (A-10)
+<span class="fc" id="L19">    val puntoAEliminar: PuntoInteres? = null,</span>
+<span class="fc" id="L20">    val mensaje: String? = null,</span>
+<span class="pc" id="L21">    val cargando: Boolean = true</span>
+<span class="fc" id="L22">) {</span>
+    // RN-27: Activo, Inactivo o Sin cápsula, calculado desde el punto y su cápsula
+    fun estadoDe(punto: PuntoInteres): EstadoAdminPunto =
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        EstadoAdminPunto.desde(punto, punto.capsulaId?.let { capsulas[it] })</span>
+
+<span class="fc bfc" id="L27" title="All 2 branches covered.">    fun escaneosDe(punto: PuntoInteres): Int = puntosConProgreso[punto.id] ?: 0</span>
+
+    // A-04: filtra por nombre sin distinguir mayúsculas ni tildes, y por estado
+    val puntosFiltrados: List&lt;PuntoInteres&gt;
+        get() {
+<span class="fc" id="L32">            val buscado = normalizar(busqueda)</span>
+<span class="fc" id="L33">            return puntos</span>
+<span class="pc bpc" id="L34" title="4 of 6 branches missed.">                .filter { buscado.isEmpty() || normalizar(it.nombre).contains(buscado) }</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">                .filter { filtro == null || estadoDe(it) == filtro }</span>
+        }
+
+    // cuántos hay de cada estado, para los filtros
+<span class="fc bfc" id="L39" title="All 2 branches covered.">    fun cantidad(estado: EstadoAdminPunto): Int = puntos.count { estadoDe(it) == estado }</span>
+
+    // A-03
+    val totalActivos: Int
+<span class="fc" id="L43">        get() = cantidad(EstadoAdminPunto.ACTIVO)</span>
+}
+
+// &quot;Museo Histórico&quot; -&gt; &quot;museo historico&quot;: quita tildes y pasa a minúsculas
+private fun normalizar(texto: String): String =
+<span class="fc" id="L48">    Normalizer.normalize(texto.trim(), Normalizer.Form.NFD)</span>
+<span class="fc" id="L49">        .replace(Regex(&quot;\\p{Mn}+&quot;), &quot;&quot;)</span>
+<span class="fc" id="L50">        .lowercase()</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

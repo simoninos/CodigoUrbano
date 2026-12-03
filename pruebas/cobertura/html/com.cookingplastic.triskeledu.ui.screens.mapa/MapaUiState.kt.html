@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MapaUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.mapa</a> &gt; <span class="el_source">MapaUiState.kt</span></div><h1>MapaUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.mapa
+
+import com.cookingplastic.triskeledu.data.model.EstadoAdminPunto
+import com.cookingplastic.triskeledu.data.model.EstadoPunto
+import com.cookingplastic.triskeledu.data.model.NivelUsuario
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.domain.rules.RADIO_ESCANEO_METROS
+
+// Un punto tal como lo dibuja el mapa: el punto, su estado para el usuario
+// y la distancia hasta él (null mientras no hay ubicación)
+<span class="fc" id="L13">data class PuntoMapa(</span>
+<span class="fc" id="L14">    val punto: PuntoInteres,</span>
+<span class="fc" id="L15">    val estado: EstadoPunto,</span>
+<span class="fc" id="L16">    val distanciaMetros: Double?,</span>
+    // RN-27: Activo para el cliente; el creador también ve los Sin cápsula (CRE-07)
+<span class="pc" id="L18">    val estadoAdmin: EstadoAdminPunto = EstadoAdminPunto.ACTIVO</span>
+<span class="fc" id="L19">) {</span>
+    val sinCapsula: Boolean
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        get() = estadoAdmin == EstadoAdminPunto.SIN_CAPSULA</span>
+
+    // ADM-11: solo el administrador los ve
+    val inactivo: Boolean
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        get() = estadoAdmin == EstadoAdminPunto.INACTIVO</span>
+
+    val activo: Boolean
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        get() = estadoAdmin == EstadoAdminPunto.ACTIVO</span>
+
+    // MAP-03: un punto activo sin escanear a 100 m o menos se puede escanear: su marcador late
+    val enRango: Boolean
+<span class="fc bfc" id="L32" title="All 8 branches covered.">        get() = estado == EstadoPunto.BLOQUEADO &amp;&amp; activo &amp;&amp; distanciaMetros != null &amp;&amp; distanciaMetros &lt;= RADIO_ESCANEO_METROS</span>
+}
+
+// Posición de la cámara del mapa: centro y nivel de zoom
+<span class="fc" id="L36">data class CamaraMapa(</span>
+<span class="fc" id="L37">    val latitud: Double,</span>
+<span class="fc" id="L38">    val longitud: Double,</span>
+<span class="fc" id="L39">    val zoom: Double</span>
+)
+
+<span class="fc" id="L42">data class MapaUiState(</span>
+<span class="fc" id="L43">    val puntos: List&lt;PuntoMapa&gt; = emptyList(),</span>
+<span class="fc" id="L44">    val seleccionadoId: String? = null,</span>
+<span class="fc" id="L45">    val ubicacionUsuario: Ubicacion? = null,</span>
+<span class="pc" id="L46">    val nombreUsuario: String = &quot;&quot;,</span>
+    // null sin sesión; decide los puntos Sin cápsula (CRE-07) y la campana del administrador
+<span class="pc" id="L48">    val rol: RolUsuario? = null,</span>
+    // ADM-10: solicitudes de creador por responder (solo el administrador)
+<span class="fc" id="L50">    val solicitudesPendientes: Int = 0,</span>
+    // PER-03: el contador de la campana
+<span class="fc" id="L52">    val notificacionesSinLeer: Int = 0,</span>
+<span class="pc" id="L53">    val totalPuntos: Int = 0,</span>
+    // LVL-04: nivel para la tarjeta; null para el administrador (LVL-05)
+<span class="pc" id="L55">    val nivel: NivelUsuario? = null,</span>
+    // Opciones del mapa guardadas en Preferencias (RF-C16)
+<span class="pc" id="L57">    val seguirUbicacion: Boolean = true,</span>
+<span class="pc" id="L58">    val mostrarBloqueados: Boolean = true,</span>
+    // Sube en 1 cada vez que se toca &quot;Centrar&quot;; el mapa reacciona al cambio
+<span class="pc" id="L60">    val solicitudCentrar: Int = 0,</span>
+    // M-23: cámara al salir del mapa; al volver se abre en el mismo lugar (null = primera vez)
+<span class="fc" id="L62">    val camara: CamaraMapa? = null,</span>
+<span class="pc" id="L63">    val cargando: Boolean = true,</span>
+<span class="pc" id="L64">    val mensajeError: String? = null</span>
+<span class="fc" id="L65">) {</span>
+    // Los get() se calculan en cada lectura, así nunca quedan desactualizados
+    val seleccionado: PuntoMapa?
+<span class="nc bnc" id="L68" title="All 4 branches missed.">        get() = puntos.find { it.punto.id == seleccionadoId }</span>
+
+    // M-08: sin &quot;mostrar bloqueados&quot;, los puntos bloqueados no se dibujan. Los Sin cápsula se ven igual:
+    // el creador los necesita para asociarles una cápsula
+    val puntosVisibles: List&lt;PuntoMapa&gt;
+<span class="nc bnc" id="L73" title="All 6 branches missed.">        get() = if (mostrarBloqueados) puntos else puntos.filter { !it.activo || it.estado != EstadoPunto.BLOQUEADO }</span>
+
+    // M-13: &quot;N de M lugares&quot;, con M = puntos activos
+    val lugaresEscaneados: Int
+<span class="nc bnc" id="L77" title="All 4 branches missed.">        get() = puntos.count { it.activo &amp;&amp; it.estado != EstadoPunto.BLOQUEADO }</span>
+
+    val totalLugares: Int
+<span class="fc" id="L80">        get() = puntos.count { it.activo }</span>
+
+    // ADM-11: la leyenda del administrador
+    val puntosInactivos: Int
+<span class="fc" id="L84">        get() = puntos.count { it.inactivo }</span>
+
+    // CRE-07: &quot;N puntos sin cápsula&quot;
+    val puntosSinCapsula: Int
+<span class="fc" id="L88">        get() = puntos.count { it.sinCapsula }</span>
+
+    val esAdministrador: Boolean
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        get() = rol == RolUsuario.ADMINISTRADOR</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

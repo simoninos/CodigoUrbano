@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VideoViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.video</a> &gt; <span class="el_source">VideoViewModel.kt</span></div><h1>VideoViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.video
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.model.PUNTOS_CAPSULA
+import com.cookingplastic.triskeledu.data.model.tieneEnlace
+import com.cookingplastic.triskeledu.data.red.AndroidRedRepository
+import com.cookingplastic.triskeledu.data.red.RedRepository
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.navigation.Rutas
+import com.cookingplastic.triskeledu.domain.rules.EnlaceVideo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P12: reproductor de una cápsula. No tiene el ExoPlayer (ese vive en la pantalla): decide el modo,
+//guarda dónde va el video y suma los 50 puntos al terminar. Así se prueba sin Android
+<span class="fc" id="L30">class VideoViewModel(</span>
+<span class="fc" id="L31">    private val capsulaId: String,</span>
+<span class="fc" id="L32">    private val puntoId: String?,</span>
+<span class="fc" id="L33">    private val esVistaPrevia: Boolean,</span>
+<span class="fc" id="L34">    private val capsulaRepository: CapsulaRepository,</span>
+<span class="fc" id="L35">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+<span class="fc" id="L36">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="fc" id="L37">    private val progresoRepository: ProgresoRepository,</span>
+<span class="fc" id="L38">    private val redRepository: RedRepository</span>
+<span class="fc" id="L39">) : ViewModel() {</span>
+
+<span class="fc" id="L41">    private val _estado = MutableStateFlow(VideoUiState(esVistaPrevia = esVistaPrevia))</span>
+<span class="fc" id="L42">    val estado: StateFlow&lt;VideoUiState&gt; = _estado.asStateFlow()</span>
+
+    private var usuarioId: String? = null
+    //evita registrar dos veces si el reproductor avisa el final más de una vez
+    private var registrando = false
+
+<span class="fc" id="L48">    init {</span>
+<span class="fc" id="L49">        viewModelScope.launch { cargar() }</span>
+<span class="fc" id="L50">    }</span>
+
+<span class="fc" id="L52">    private suspend fun cargar() {</span>
+<span class="fc" id="L53">        val capsula = capsulaRepository.obtenerPorId(capsulaId)</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">        if (capsula == null) {</span>
+<span class="nc" id="L55">            _estado.update { it.copy(cargando = false, error = NO_DISPONIBLE) }</span>
+<span class="nc" id="L56">            return</span>
+        }
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        val punto = puntoId?.let { puntoInteresRepository.obtenerPorId(it).first() }</span>
+<span class="pc bpc" id="L59" title="1 of 6 branches missed.">        val enlace = capsula.urlStream?.takeIf { capsula.tieneEnlace() }?.let { EnlaceVideo.aReproducible(it) }</span>
+<span class="fc" id="L60">        _estado.update {</span>
+<span class="fc" id="L61">            it.copy(</span>
+<span class="fc" id="L62">                capsula = capsula,</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                nombrePunto = punto?.nombre,</span>
+<span class="fc" id="L64">                enlace = enlace,</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                sinEnlace = enlace == null</span>
+<span class="fc" id="L66">            )</span>
+        }
+
+        //P18-B: el creador revisa su video; siempre libre y sin puntos
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (esVistaPrevia) {</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">            _estado.update { it.copy(modo = ModoReproductor.LIBRE, cargando = false, sinConexion = faltaInternet(enlace)) }</span>
+<span class="fc" id="L72">            return</span>
+        }
+
+<span class="fc" id="L75">        val usuario = usuarioRepository.usuarioActual().first()</span>
+<span class="pc bpc" id="L76" title="2 of 4 branches missed.">        val fila = if (usuario != null &amp;&amp; puntoId != null) progresoRepository.progresoDePunto(usuario.id, puntoId).first() else null</span>
+        //RN-07: la cápsula se desbloquea al escanear el QR de su punto
+<span class="pc bpc" id="L78" title="2 of 6 branches missed.">        if (usuario == null || puntoId == null || fila == null) {</span>
+<span class="fc" id="L79">            _estado.update { it.copy(cargando = false, error = &quot;Escanea el QR del lugar para ver su cápsula&quot;) }</span>
+<span class="fc" id="L80">            return</span>
+        }
+<span class="fc" id="L82">        usuarioId = usuario.id</span>
+
+        //RN-35: sin enlace no hay video; se simula la vista completa y suma 50 una sola vez
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (enlace == null) {</span>
+<span class="fc" id="L86">            val sumo = progresoRepository.registrarVistaCapsula(usuario.id, puntoId)</span>
+<span class="fc" id="L87">            _estado.update {</span>
+<span class="fc" id="L88">                it.copy(</span>
+<span class="fc" id="L89">                    modo = ModoReproductor.LIBRE,</span>
+<span class="fc bfc" id="L90" title="All 4 branches covered.">                    yaVista = !sumo,</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">                    puntosGanados = if (sumo) PUNTOS_CAPSULA else 0,</span>
+<span class="fc" id="L92">                    terminada = true,</span>
+<span class="fc" id="L93">                    cargando = false</span>
+<span class="fc" id="L94">                )</span>
+            }
+<span class="fc" id="L96">            return</span>
+        }
+
+        //RN-08: el modo lo decide el progreso, no la pantalla desde donde se abrió
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        val yaVista = fila.capsulaVistaEn != null</span>
+<span class="fc" id="L101">        _estado.update {</span>
+<span class="fc" id="L102">            it.copy(</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">                modo = if (yaVista) ModoReproductor.LIBRE else ModoReproductor.BLOQUEADO,</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">                yaVista = yaVista,</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                sinConexion = faltaInternet(enlace),</span>
+<span class="fc" id="L106">                cargando = false</span>
+<span class="fc" id="L107">            )</span>
+        }
+<span class="fc" id="L109">    }</span>
+
+    fun onEvent(evento: VideoUiEvent) {
+<span class="fc" id="L112">        when (evento) {</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">            is VideoUiEvent.OnAvance -&gt; _estado.update { it.copy(posicionMs = evento.posicionMs, duracionMs = evento.duracionMs) }</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">            is VideoUiEvent.OnReproduciendo -&gt; _estado.update { it.copy(reproduciendo = evento.valor) }</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">            VideoUiEvent.OnTerminada -&gt; terminar()</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            is VideoUiEvent.OnErrorReproduccion -&gt; {</span>
+                //si se cortó internet se puede reintentar; si el archivo falla, no
+<span class="pc bpc" id="L118" title="1 of 4 branches missed.">                val porRed = evento.esDeRed || !redRepository.hayConexion()</span>
+<span class="fc" id="L119">                _estado.update {</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">                    if (porRed) it.copy(sinConexion = true, reproduciendo = false)</span>
+                    //CRE-03: en la vista previa el creador necesita saber qué revisar
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                    else it.copy(error = if (it.esVistaPrevia) NO_REPRODUCE_PREVIA else NO_DISPONIBLE, reproduciendo = false)</span>
+                }
+            }
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">            VideoUiEvent.OnReintentar -&gt; {</span>
+                //sigue sin red: el aviso se queda
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                if (!redRepository.hayConexion()) return</span>
+<span class="fc" id="L128">                _estado.update { it.copy(sinConexion = false, error = null, reproduciendo = true, intento = it.intento + 1) }</span>
+            }
+            //ACT-06: se puede ver de nuevo, ya en modo libre y sin sumar
+<span class="nc" id="L131">            VideoUiEvent.OnVerDeNuevo -&gt; _estado.update {</span>
+<span class="nc" id="L132">                it.copy(terminada = false, posicionMs = 0, reproduciendo = true, intento = it.intento + 1)</span>
+            }
+        }
+<span class="fc" id="L135">    }</span>
+
+    private fun terminar() {
+<span class="fc" id="L138">        val actual = _estado.value</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (actual.terminada) return</span>
+<span class="fc" id="L140">        _estado.update { it.copy(terminada = true, reproduciendo = false, posicionMs = it.duracionMs) }</span>
+        //solo suma quien la vio completa en modo bloqueado; en libre o en la vista previa no hay puntos
+<span class="fc" id="L142">        val usuario = usuarioId</span>
+<span class="pc bpc" id="L143" title="3 of 10 branches missed.">        if (actual.esVistaPrevia || actual.modo != ModoReproductor.BLOQUEADO || usuario == null || puntoId == null || registrando) return</span>
+<span class="fc" id="L144">        registrando = true</span>
+<span class="fc" id="L145">        viewModelScope.launch {</span>
+<span class="fc" id="L146">            val sumo = progresoRepository.registrarVistaCapsula(usuario, puntoId)</span>
+            //desde ahora la cápsula ya está vista: si la ve de nuevo, va libre
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">            _estado.update { it.copy(puntosGanados = if (sumo) PUNTOS_CAPSULA else 0, yaVista = true, modo = ModoReproductor.LIBRE) }</span>
+<span class="fc" id="L149">            registrando = false</span>
+<span class="fc" id="L150">        }</span>
+<span class="fc" id="L151">    }</span>
+
+    //ACT-02: solo los videos de Drive necesitan internet
+    private fun faltaInternet(enlace: String?): Boolean =
+<span class="pc bpc" id="L155" title="1 of 6 branches missed.">        enlace != null &amp;&amp; EnlaceVideo.necesitaInternet(enlace) &amp;&amp; !redRepository.hayConexion()</span>
+
+    companion object {
+        const val NO_DISPONIBLE = &quot;Esta cápsula no está disponible por ahora&quot;
+        const val NO_REPRODUCE_PREVIA = &quot;No se pudo reproducir: revisa que el archivo sea público&quot;
+
+<span class="pc" id="L161">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L162">            initializer {</span>
+<span class="nc" id="L163">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+                //la ruta video/{capsulaId}?puntoId=...&amp;vistaPrevia=... deja sus datos en el SavedStateHandle
+<span class="nc" id="L165">                val argumentos = createSavedStateHandle()</span>
+<span class="nc" id="L166">                VideoViewModel(</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">                    capsulaId = argumentos.get&lt;String&gt;(Rutas.ARG_CAPSULA_ID).orEmpty(),</span>
+<span class="nc" id="L168">                    puntoId = argumentos.get&lt;String&gt;(Rutas.ARG_PUNTO_ID),</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">                    esVistaPrevia = argumentos.get&lt;Boolean&gt;(Rutas.ARG_VISTA_PREVIA) ?: false,</span>
+<span class="nc" id="L170">                    capsulaRepository = app.container.capsulaRepository,</span>
+<span class="nc" id="L171">                    puntoInteresRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L172">                    usuarioRepository = app.container.usuarioRepository,</span>
+<span class="nc" id="L173">                    progresoRepository = RepositoriosProgreso.progreso(app),</span>
+<span class="nc" id="L174">                    redRepository = AndroidRedRepository(app)</span>
+<span class="nc" id="L175">                )</span>
+            }
+<span class="fc" id="L177">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

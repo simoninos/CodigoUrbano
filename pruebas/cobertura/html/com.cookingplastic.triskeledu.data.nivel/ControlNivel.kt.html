@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ControlNivel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.nivel</a> &gt; <span class="el_source">ControlNivel.kt</span></div><h1>ControlNivel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.nivel
+
+import com.cookingplastic.triskeledu.data.local.dao.NotificacionDao
+import com.cookingplastic.triskeledu.data.model.NivelUsuario
+import com.cookingplastic.triskeledu.data.model.Notificacion
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.TemaApp
+import com.cookingplastic.triskeledu.data.model.TipoNotificacion
+import com.cookingplastic.triskeledu.data.notificaciones.AvisoLocal
+import com.cookingplastic.triskeledu.domain.repository.PreferenciasRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.domain.rules.ReglaNivel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+//Lo que muestra &quot;¡Subiste de nivel!&quot; (P25). tema es null del nivel 9 en adelante (RN-32)
+<span class="fc" id="L22">data class SubidaNivel(</span>
+<span class="fc" id="L23">    val nivel: NivelUsuario,</span>
+<span class="fc" id="L24">    val tema: TemaApp?,</span>
+<span class="fc" id="L25">    val nombreUsuario: String</span>
+)
+
+//LVL-02 y RN-34: después de sumar puntos (escaneo, cápsula o selfie) revisa si el nivel superó el más alto
+//alcanzado. Si es así, lo guarda, deja una notificación LOGRO y avisa a P25. Es una sola instancia (AppContainer)
+<span class="fc" id="L30">class ControlNivel(</span>
+<span class="fc" id="L31">    private val progresoRepository: ProgresoRepository,</span>
+<span class="fc" id="L32">    private val preferenciasRepository: PreferenciasRepository,</span>
+<span class="fc" id="L33">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="fc" id="L34">    private val notificacionDao: NotificacionDao,</span>
+    //PER-04: &quot;Logro&quot; también aparece en el sistema (sin permiso no se muestra, pero queda en el historial)
+<span class="fc" id="L36">    private val avisoLocal: AvisoLocal? = null</span>
+<span class="fc" id="L37">) {</span>
+<span class="fc" id="L38">    private val _subida = MutableStateFlow&lt;SubidaNivel?&gt;(null)</span>
+    //P25 se muestra mientras esto no sea null
+<span class="fc" id="L40">    val subida: StateFlow&lt;SubidaNivel?&gt; = _subida.asStateFlow()</span>
+
+    //si llegan dos sumas casi juntas, se revisan de a una: así no se guardan dos notificaciones
+<span class="fc" id="L43">    private val turno = Mutex()</span>
+
+<span class="fc" id="L45">    suspend fun revisar(usuarioId: String) = turno.withLock {</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">        val usuario = usuarioRepository.usuarioActual().first() ?: return@withLock</span>
+        //el administrador no tiene nivel (RN-33)
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">        if (usuario.id != usuarioId || usuario.rol == RolUsuario.ADMINISTRADOR) return@withLock</span>
+
+<span class="fc" id="L50">        val preferencias = preferenciasRepository.preferencias().first()</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (preferencias.usuarioId != usuarioId) return@withLock</span>
+
+<span class="fc" id="L53">        val nivel = ReglaNivel.nivelDesde(progresoRepository.totalPuntos(usuarioId).first())</span>
+        //RN-34: si bajó y vuelve a subir a un nivel que ya tuvo, no se repite
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (nivel.numero &lt;= preferencias.nivelMaximoAlcanzado) return@withLock</span>
+
+        //RN-33: el nivel más alto queda guardado y con él los temas desbloqueados
+<span class="fc" id="L58">        preferenciasRepository.guardar(preferencias.copy(nivelMaximoAlcanzado = nivel.numero))</span>
+        //si subió dos niveles de una vez, se muestra el más alto con su tema
+<span class="fc" id="L60">        val tema = ReglaNivel.temaDelNivel(nivel.numero)</span>
+<span class="fc" id="L61">        val logro = Notificacion(</span>
+<span class="fc" id="L62">            usuarioId = usuarioId,</span>
+<span class="fc" id="L63">            tipo = TipoNotificacion.LOGRO,</span>
+<span class="fc" id="L64">            titulo = &quot;¡Subiste al nivel ${nivel.numero}!&quot;,</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">            texto = if (tema != null) &quot;Ahora eres ${nivel.nombre}. Desbloqueaste el tema ${tema.nombre}.&quot;</span>
+<span class="nc" id="L66">            else &quot;Ahora eres ${nivel.nombre} con ${nivel.puntosTotales} puntos.&quot;</span>
+        )
+<span class="fc" id="L68">        notificacionDao.insertar(logro)</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        avisoLocal?.mostrar(logro.tipo, logro.titulo, logro.texto)</span>
+<span class="fc" id="L70">        _subida.value = SubidaNivel(nivel = nivel, tema = tema, nombreUsuario = usuario.username)</span>
+<span class="fc" id="L71">    }</span>
+
+    //P25 se cerró (&quot;Usar este tema&quot; o &quot;Seguir explorando&quot;)
+    fun subidaVista() {
+<span class="fc" id="L75">        _subida.value = null</span>
+<span class="fc" id="L76">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

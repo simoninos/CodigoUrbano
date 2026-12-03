@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:46.477Z" hostname="SIMONINOS" time="1.232">
+  <properties/>
+  <testcase name="laReglaDelDiaYElRadio" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.156"/>
+  <testcase name="cadaAvisoLeLlegaAQuienCorresponde" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.119"/>
+  <testcase name="elMapaMuestraElContadorYAvisaLosLugaresCercanos" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.247"/>
+  <testcase name="gruposYFechasDelHistorial" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.115"/>
+  <testcase name="queAbreCadaNotificacion" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.13"/>
+  <testcase name="lugarCercanoUnaVezAlDiaPorPunto" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.178"/>
+  <testcase name="contadorYMarcarLeidas" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.137"/>
+  <testcase name="seRespetaElInterruptorDeConfiguracion" classname="com.cookingplastic.triskeledu.ui.screens.notificaciones.NotificacionesTest" time="0.149"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:28.580Z" hostname="SIMONINOS" time="0.793">
+  <properties/>
+  <testcase name="servidorApagado_esSinServidor_EXC06" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.476"/>
+  <testcase name="un401SinToken_esClaveIncorrecta_yNoCierraNada" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.133"/>
+  <testcase name="sincronizarEscaneos_enviaLaFilaSinPuntos_yLeeLosMotivos_EXC08" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.038"/>
+  <testcase name="eliminar_204_terminaSinError" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.033"/>
+  <testcase name="un401ConToken_avisaQueLaSesionVencio_EXC07" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.025"/>
+  <testcase name="eliminarConEscaneos_409_RN30" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.013"/>
+  <testcase name="un409_traeElMensajeYElCampo" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.015"/>
+  <testcase name="conSesion_cadaPeticionLlevaElToken_BKD05" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.03"/>
+  <testcase name="erroresSinCuerpo_tienenUnMensajeSegunElCodigo" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.004"/>
+  <testcase name="login_enviaCorreoYClave_yLeeLaSesion" classname="com.cookingplastic.triskeledu.data.remoto.BackendHttpTest" time="0.026"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

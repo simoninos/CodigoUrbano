@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Sincronizador.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.sincronizacion</a> &gt; <span class="el_source">Sincronizador.kt</span></div><h1>Sincronizador.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.sincronizacion
+
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.puntosTotales
+import com.cookingplastic.triskeledu.data.notificaciones.GeneradorNotificaciones
+import com.cookingplastic.triskeledu.domain.repository.ComentarioRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+//Lo que pasó en una sincronización; sirve para las pruebas
+<span class="fc" id="L15">data class ResumenSincronizacion(</span>
+<span class="fc" id="L16">    val aceptados: Int = 0,</span>
+<span class="fc" id="L17">    val rechazados: Int = 0</span>
+<span class="fc" id="L18">)</span>
+
+//SIM-03, ESC-02 y BKD-06: envía al servidor lo que la cuenta conectada guardó con sincronizado = false.
+//Lo aceptado pasa a true; lo rechazado se quita del teléfono con un aviso (EXC-08) y el resto se mantiene.
+//Si los puntos bajan, el nivel mostrado baja solo (se calcula desde los puntos) y los temas se conservan
+//porque nivelMaximoAlcanzado no se toca (EXC-12, RN-33)
+<span class="fc" id="L24">class Sincronizador(</span>
+<span class="fc" id="L25">    private val servidor: ServidorApi,</span>
+<span class="fc" id="L26">    private val progresoRepository: ProgresoRepository,</span>
+<span class="fc" id="L27">    private val comentarioRepository: ComentarioRepository,</span>
+<span class="fc" id="L28">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+<span class="fc" id="L29">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="fc" id="L30">    private val avisos: GeneradorNotificaciones</span>
+) {
+    //dos sincronizaciones juntas podrían enviar dos veces lo mismo
+<span class="fc" id="L33">    private val turno = Mutex()</span>
+
+<span class="fc" id="L35">    suspend fun sincronizar(): ResumenSincronizacion = turno.withLock {</span>
+        //en el teléfono se envía solo lo de la cuenta con sesión; lo de otras cuentas espera a que entren
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        val usuario = usuarioRepository.usuarioActual().first() ?: return@withLock ResumenSincronizacion()</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (usuario.rol == RolUsuario.ADMINISTRADOR) return@withLock ResumenSincronizacion()</span>
+<span class="fc" id="L39">        val escaneos = sincronizarEscaneos(usuario.id)</span>
+<span class="fc" id="L40">        val comentarios = sincronizarComentarios(usuario.id)</span>
+<span class="fc" id="L41">        ResumenSincronizacion(</span>
+<span class="fc" id="L42">            aceptados = escaneos.aceptados + comentarios.aceptados,</span>
+<span class="fc" id="L43">            rechazados = escaneos.rechazados + comentarios.rechazados</span>
+<span class="fc" id="L44">        )</span>
+<span class="fc" id="L45">    }</span>
+
+<span class="fc" id="L47">    private suspend fun sincronizarEscaneos(usuarioId: String): ResumenSincronizacion {</span>
+<span class="fc" id="L48">        val pendientes = progresoRepository.pendientesDe(usuarioId)</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (pendientes.isEmpty()) return ResumenSincronizacion()</span>
+<span class="fc" id="L50">        val respuestas = servidor.confirmarEscaneos(usuarioId, pendientes)</span>
+<span class="fc" id="L51">        progresoRepository.marcarSincronizados(respuestas.filter { it.aceptado }.map { it.id })</span>
+<span class="fc" id="L52">        val rechazadas = respuestas.filterNot { it.aceptado }</span>
+<span class="fc" id="L53">        rechazadas.forEach { respuesta -&gt;</span>
+<span class="pc bpc" id="L54" title="2 of 6 branches missed.">            val fila = pendientes.find { it.id == respuesta.id } ?: return@forEach</span>
+            //EXC-08: se quitan los puntos de ese lugar (la fila completa) y el usuario recibe el aviso
+<span class="fc" id="L56">            progresoRepository.quitar(fila.id)</span>
+<span class="fc" id="L57">            val punto = puntoInteresRepository.obtenerPorId(fila.puntoId).first()</span>
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">            avisos.visitaRechazada(usuarioId, punto, fila.puntoId, fila.puntosTotales(), respuesta.motivo?.explicacion ?: &quot;&quot;)</span>
+<span class="fc" id="L59">        }</span>
+<span class="fc" id="L60">        return ResumenSincronizacion(aceptados = respuestas.size - rechazadas.size, rechazados = rechazadas.size)</span>
+    }
+
+<span class="fc" id="L63">    private suspend fun sincronizarComentarios(usuarioId: String): ResumenSincronizacion {</span>
+<span class="fc" id="L64">        val pendientes = comentarioRepository.pendientesDe(usuarioId)</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (pendientes.isEmpty()) return ResumenSincronizacion()</span>
+<span class="fc" id="L66">        val respuestas = servidor.confirmarComentarios(usuarioId, pendientes)</span>
+<span class="fc" id="L67">        comentarioRepository.marcarSincronizados(respuestas.filter { it.aceptado }.map { it.id })</span>
+<span class="fc" id="L68">        val rechazadas = respuestas.filterNot { it.aceptado }</span>
+<span class="fc" id="L69">        rechazadas.forEach { respuesta -&gt;</span>
+<span class="pc bpc" id="L70" title="2 of 6 branches missed.">            val comentario = pendientes.find { it.id == respuesta.id } ?: return@forEach</span>
+<span class="fc" id="L71">            comentarioRepository.quitar(comentario.id)</span>
+<span class="fc" id="L72">            val punto = puntoInteresRepository.obtenerPorId(comentario.puntoId).first()</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">            avisos.comentarioRechazado(usuarioId, punto, respuesta.motivo?.explicacion ?: &quot;&quot;)</span>
+<span class="fc" id="L74">        }</span>
+<span class="fc" id="L75">        return ResumenSincronizacion(aceptados = respuestas.size - rechazadas.size, rechazados = rechazadas.size)</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:54:40.420Z" hostname="SIMONINOS" time="0.055">
+  <properties/>
+  <testcase name="alRetirarDeUnPuntoInactivoElPuntoQuedaSinCapsula" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.021"/>
+  <testcase name="noSeRetiraDeUnPuntoActivo" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.002"/>
+  <testcase name="elDetallePideConfirmacionYRetira" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.019"/>
+  <testcase name="noSePublicaSinEnlaceNiDosVeces" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.004"/>
+  <testcase name="seRetiraUnaCapsulaSinPunto" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.002"/>
+  <testcase name="publicarLaPasaAPublicadaYLlenaLaFecha" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.002"/>
+  <testcase name="soloSeEliminanBorradores" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.003"/>
+  <testcase name="elDetalleMuestraElPuntoYLasVistasCompletas" classname="com.cookingplastic.triskeledu.ui.screens.creador.CapsulaReglasTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

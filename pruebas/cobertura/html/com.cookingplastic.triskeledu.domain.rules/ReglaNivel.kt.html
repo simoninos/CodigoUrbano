@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReglaNivel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.domain.rules</a> &gt; <span class="el_source">ReglaNivel.kt</span></div><h1>ReglaNivel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.domain.rules
+
+import com.cookingplastic.triskeledu.data.model.NivelUsuario
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.TemaApp
+
+//Niveles y temas (RN-31 a RN-33). Solo lógica: recibe números y devuelve el nivel, así se prueba sin Android
+object ReglaNivel {
+
+    //desde el nivel 8 el nombre ya no cambia
+<span class="fc" id="L11">    private val nombres = listOf(&quot;Visitante&quot;, &quot;Explorador&quot;, &quot;Descubridor&quot;, &quot;Guía urbano&quot;, &quot;Cronista&quot;, &quot;Guardián&quot;, &quot;Sabio&quot;, &quot;Maestro IA&quot;)</span>
+
+    //RN-31: puntos con que se alcanza el nivel n = 35 × (n−1) × n / 2 → 0, 35, 105, 210, 350, 525, 735, 980…
+<span class="fc" id="L14">    fun umbral(nivel: Int): Int = 35 * (nivel - 1) * nivel / 2</span>
+
+    //el nivel más alto cuyo umbral ya se alcanzó; sin tope
+    fun numeroDesde(puntos: Int): Int {
+<span class="fc" id="L18">        var nivel = 1</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        while (umbral(nivel + 1) &lt;= puntos) nivel++</span>
+<span class="fc" id="L20">        return nivel</span>
+    }
+
+<span class="fc" id="L23">    fun nombre(nivel: Int): String = nombres[(nivel - 1).coerceIn(0, nombres.lastIndex)]</span>
+
+    fun nivelDesde(puntos: Int): NivelUsuario {
+<span class="fc" id="L26">        val numero = numeroDesde(puntos)</span>
+<span class="fc" id="L27">        return NivelUsuario(</span>
+<span class="fc" id="L28">            numero = numero,</span>
+<span class="fc" id="L29">            nombre = nombre(numero),</span>
+<span class="fc" id="L30">            puntosDesde = umbral(numero),</span>
+<span class="fc" id="L31">            puntosSiguiente = umbral(numero + 1),</span>
+<span class="fc" id="L32">            puntosTotales = puntos</span>
+        )
+    }
+
+    //RN-32 y RN-33: cuentan el nivel actual o el más alto que alcanzó, el mayor de los dos.
+    //Del nivel 9 en adelante no se desbloquea nada más. El administrador tiene todos (LVL-05)
+    fun temasDesbloqueados(nivelActual: Int, nivelMaximoAlcanzado: Int, rol: RolUsuario): Set&lt;TemaApp&gt; {
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (rol == RolUsuario.ADMINISTRADOR) return TemaApp.entries.toSet()</span>
+<span class="fc" id="L40">        val nivel = maxOf(nivelActual, nivelMaximoAlcanzado)</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        return TemaApp.entries.filter { it.nivelRequerido &lt;= nivel }.toSet()</span>
+    }
+
+    //el tema que desbloquea un nivel; null del 9 en adelante
+<span class="fc bfc" id="L45" title="All 6 branches covered.">    fun temaDelNivel(nivel: Int): TemaApp? = TemaApp.entries.find { it.nivelRequerido == nivel }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

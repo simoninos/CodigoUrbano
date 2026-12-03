@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ServidorViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.login</a> &gt; <span class="el_source">ServidorViewModel.kt</span></div><h1>ServidorViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.login
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.remoto.DetectorServidor
+import com.cookingplastic.triskeledu.data.remoto.DireccionServidor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+
+//P01, &quot;Servidor&quot;: ya no se escribe ninguna IP. &quot;Local&quot; usa el backend del mismo computador (emulador o adb reverse);
+//al apagarlo, la app busca sola el gateway en la red del celular. En modo automático, si la dirección guardada ya no
+//responde al abrir el Login (otra red, otra IP), se vuelve a buscar
+<span class="pc" id="L25">class ServidorViewModel(</span>
+<span class="fc" id="L26">    private val direccion: DireccionServidor,</span>
+    //se pueden reemplazar en las pruebas; en la app preguntan al gateway
+<span class="pc" id="L28">    private val probar: suspend (HttpUrl) -&gt; Boolean = { DireccionServidor.responde(it) },</span>
+<span class="pc" id="L29">    private val detectar: suspend () -&gt; HttpUrl? = { DetectorServidor().buscar() }</span>
+<span class="pc" id="L30">) : ViewModel() {</span>
+
+<span class="fc" id="L32">    private val _estado = MutableStateFlow(</span>
+<span class="fc" id="L33">        ServidorUiState(deFabrica = mostrar(direccion.deFabrica), modoLocal = direccion.modoLocal.value)</span>
+    )
+<span class="fc" id="L35">    val estado: StateFlow&lt;ServidorUiState&gt; = _estado.asStateFlow()</span>
+
+    private var tarea: Job? = null
+
+<span class="fc" id="L39">    init {</span>
+<span class="fc" id="L40">        viewModelScope.launch {</span>
+<span class="pc" id="L41">            direccion.actual.collect { url -&gt; _estado.update { it.copy(actual = mostrar(url)) } }</span>
+        }
+<span class="fc" id="L43">        viewModelScope.launch {</span>
+<span class="pc" id="L44">            direccion.modoLocal.collect { local -&gt; _estado.update { it.copy(modoLocal = local) } }</span>
+        }
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (direccion.modoLocal.value) revisarLocal() else revisarAutomatico()</span>
+<span class="fc" id="L47">    }</span>
+
+    fun onEvent(evento: ServidorUiEvent) {
+<span class="fc" id="L50">        when (evento) {</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            ServidorUiEvent.OnAbrir -&gt; _estado.update { it.copy(dialogoAbierto = true) }</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            ServidorUiEvent.OnCerrar -&gt; _estado.update { it.copy(dialogoAbierto = false) }</span>
+<span class="fc bfc" id="L53" title="All 4 branches covered.">            is ServidorUiEvent.OnLocalChange -&gt; if (evento.activo) activarLocal() else {</span>
+<span class="fc" id="L54">                direccion.desactivarLocal()</span>
+<span class="fc" id="L55">                buscar()</span>
+            }
+<span class="fc" id="L57">            ServidorUiEvent.OnBuscar -&gt; buscar()</span>
+        }
+<span class="fc" id="L59">    }</span>
+
+    //prueba a la vez las direcciones locales y usa la primera de la lista que responda
+<span class="fc" id="L62">    private fun activarLocal() = lanzar { elegirLocal() }</span>
+
+    //al abrir en Local: si la dirección guardada (o la de fábrica) no responde, se prueban las demás locales sin
+    //tocar el interruptor. Así un teléfono por USB con adb reverse llega solo a localhost
+<span class="fc" id="L66">    private fun revisarLocal() = lanzar {</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (probar(direccion.actual.value)) {</span>
+<span class="fc" id="L68">            _estado.update { it.copy(responde = true, mensaje = null) }</span>
+        } else {
+<span class="fc" id="L70">            elegirLocal()</span>
+        }
+<span class="fc" id="L72">    }</span>
+
+<span class="fc" id="L74">    private suspend fun elegirLocal() {</span>
+<span class="fc" id="L75">        val candidatas = DireccionServidor.candidatosLocales(direccion.deFabrica)</span>
+<span class="fc" id="L76">        val respuestas = coroutineScope { candidatas.map { async { probar(it) } }.awaitAll() }</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        val elegida = candidatas.zip(respuestas).firstOrNull { it.second }?.first</span>
+        //sin respuesta queda la de fábrica: el backend puede estar encendiéndose
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        direccion.usarLocal(elegida ?: direccion.deFabrica)</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">        _estado.update { it.copy(responde = elegida != null, mensaje = if (elegida == null) SIN_LOCAL else null) }</span>
+<span class="fc" id="L81">    }</span>
+
+<span class="fc" id="L83">    private fun buscar() = lanzar {</span>
+<span class="fc" id="L84">        val encontrada = detectar()</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (encontrada != null) direccion.usarDetectada(encontrada)</span>
+<span class="fc bfc" id="L86" title="All 4 branches covered.">        _estado.update { it.copy(responde = encontrada != null, mensaje = if (encontrada == null) NO_ENCONTRADO else null) }</span>
+<span class="fc" id="L87">    }</span>
+
+    //la última encontrada se usa mientras responda; si no, se busca de nuevo sin preguntar
+<span class="fc" id="L90">    private fun revisarAutomatico() = lanzar {</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (probar(direccion.actual.value)) {</span>
+<span class="fc" id="L92">            _estado.update { it.copy(responde = true, mensaje = null) }</span>
+        } else {
+<span class="fc" id="L94">            val encontrada = detectar()</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">            if (encontrada != null) direccion.usarDetectada(encontrada)</span>
+<span class="fc bfc" id="L96" title="All 4 branches covered.">            _estado.update { it.copy(responde = encontrada != null, mensaje = if (encontrada == null) NO_ENCONTRADO else null) }</span>
+        }
+<span class="fc" id="L98">    }</span>
+
+    //una búsqueda a la vez: cambiar el interruptor cancela la anterior
+    private fun lanzar(bloque: suspend () -&gt; Unit) {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        tarea?.cancel()</span>
+<span class="fc" id="L103">        _estado.update { it.copy(buscando = true, responde = null, mensaje = null) }</span>
+<span class="fc" id="L104">        tarea = viewModelScope.launch {</span>
+<span class="fc" id="L105">            try {</span>
+<span class="fc" id="L106">                bloque()</span>
+            } finally {
+<span class="fc" id="L108">                _estado.update { it.copy(buscando = false) }</span>
+            }
+<span class="fc" id="L110">        }</span>
+<span class="fc" id="L111">    }</span>
+
+    companion object {
+        const val NO_ENCONTRADO = &quot;No se encontró el servidor en esta red. Revisa que el computador esté conectado &quot; +
+            &quot;a la red del celular, que el backend esté encendido y que el firewall deje pasar el puerto 8090&quot;
+        const val SIN_LOCAL = &quot;El backend local no responde. Enciéndelo en este computador (docker compose up -d)&quot;
+
+        //sin la barra final, que no aporta al leerla
+<span class="fc" id="L119">        fun mostrar(url: HttpUrl): String = url.toString().removeSuffix(&quot;/&quot;)</span>
+
+<span class="pc" id="L121">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L122">            initializer {</span>
+<span class="nc" id="L123">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L124">                ServidorViewModel(app.container.direccionServidor)</span>
+            }
+<span class="fc" id="L126">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MisLugaresUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.mislugares</a> &gt; <span class="el_source">MisLugaresUiState.kt</span></div><h1>MisLugaresUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.mislugares
+
+//Lo que Mis descubrimientos (P07-A a P07-D) necesita para dibujarse. Todo se calcula desde ProgresoPunto
+<span class="fc" id="L4">data class MisLugaresUiState(</span>
+<span class="fc" id="L5">    val totalPuntos: Int = 0,</span>
+    //&quot;Lugares escaneados X de Y&quot; y los tres cuadros &quot;X de Y&quot; (Y = puntos activos, LUG-01)
+<span class="fc" id="L7">    val lugaresEscaneados: Int = 0,</span>
+<span class="fc" id="L8">    val totalLugares: Int = 0,</span>
+<span class="fc" id="L9">    val qrEscaneados: Int = 0,</span>
+<span class="fc" id="L10">    val capsulasVistas: Int = 0,</span>
+<span class="fc" id="L11">    val selfiesTomadas: Int = 0,</span>
+    //qué lista se muestra; la vista abierta se ve rellena con el color primario
+<span class="fc" id="L13">    val vista: VistaDescubrimientos = VistaDescubrimientos.LUGARES,</span>
+    //las cuatro listas, ya filtradas y ordenadas. Solo traen lo que el usuario desbloqueó (RN-23)
+<span class="fc" id="L15">    val desbloqueados: List&lt;LugarDesbloqueado&gt; = emptyList(),</span>
+<span class="fc" id="L16">    val capsulas: List&lt;CapsulaDescubierta&gt; = emptyList(),</span>
+<span class="fc" id="L17">    val qrs: List&lt;QrEscaneado&gt; = emptyList(),</span>
+<span class="fc" id="L18">    val selfies: List&lt;SelfieTomada&gt; = emptyList(),</span>
+    //lo que falta en la vista abierta; aquí sí van los nombres de los lugares (RN-23)
+<span class="fc" id="L20">    val porDescubrir: List&lt;LugarPorDescubrir&gt; = emptyList(),</span>
+<span class="pc" id="L21">    val filtro: FiltroLugares = FiltroLugares.TODOS,</span>
+<span class="pc" id="L22">    val orden: OrdenLugares = OrdenLugares.RECIENTES,</span>
+    //&quot;Por descubrir&quot; pidió abrir el mapa en un lugar: la pantalla navega y lo vuelve a false
+<span class="fc" id="L24">    val irAlMapa: Boolean = false,</span>
+<span class="pc" id="L25">    val cargando: Boolean = true,</span>
+<span class="pc" id="L26">    val mensajeError: String? = null</span>
+<span class="fc" id="L27">)</span>
+
+//P07-A: una fila de la lista &quot;Desbloqueados&quot;
+<span class="fc" id="L30">data class LugarDesbloqueado(</span>
+<span class="pc" id="L31">    val puntoId: String,</span>
+<span class="fc" id="L32">    val nombre: String,</span>
+<span class="pc" id="L33">    val tipo: String,</span>
+<span class="fc" id="L34">    val puntos: Int,</span>
+<span class="fc" id="L35">    val maximo: Int,</span>
+<span class="fc" id="L36">    val estado: EstadoLugar,</span>
+<span class="fc" id="L37">    val escaneadoEn: Long</span>
+)
+
+//P07-B: la cápsula de un lugar escaneado; vista = ya la vio completa
+<span class="fc" id="L41">data class CapsulaDescubierta(</span>
+<span class="fc" id="L42">    val puntoId: String,</span>
+<span class="pc" id="L43">    val capsulaId: String,</span>
+<span class="fc" id="L44">    val titulo: String,</span>
+<span class="fc" id="L45">    val categoria: String,</span>
+<span class="fc" id="L46">    val nombrePunto: String,</span>
+<span class="fc" id="L47">    val vista: Boolean,</span>
+<span class="fc" id="L48">    val fecha: Long</span>
+)
+
+//P07-C: un QR escaneado, con la distancia a la que se escaneó
+<span class="fc" id="L52">data class QrEscaneado(</span>
+<span class="fc" id="L53">    val puntoId: String,</span>
+<span class="fc" id="L54">    val nombre: String,</span>
+<span class="fc" id="L55">    val escaneadoEn: Long,</span>
+<span class="fc" id="L56">    val distanciaMetros: Int</span>
+)
+
+//P07-D: una selfie tomada; solo las ve su autor (RN-10)
+<span class="fc" id="L60">data class SelfieTomada(</span>
+<span class="fc" id="L61">    val puntoId: String,</span>
+<span class="fc" id="L62">    val nombre: String,</span>
+<span class="fc" id="L63">    val selfieUri: String?,</span>
+<span class="pc" id="L64">    val selfieEn: Long</span>
+)
+
+<span class="fc" id="L67">data class LugarPorDescubrir(val puntoId: String, val nombre: String)</span>
+
+//Las cuatro vistas de Mis descubrimientos, con el título de la lista y cómo se nombra lo que falta
+<span class="pc" id="L70">enum class VistaDescubrimientos(val tituloLista: String, val singular: String, val plural: String, val pista: String) {</span>
+<span class="fc" id="L71">    LUGARES(&quot;Desbloqueados&quot;, &quot;lugar&quot;, &quot;lugares&quot;, &quot;Encuéntralo en el mapa y escanea su QR&quot;),</span>
+<span class="fc" id="L72">    CAPSULAS(&quot;Desbloqueados&quot;, &quot;cápsula&quot;, &quot;cápsulas&quot;, &quot;Escanea el QR del lugar para desbloquearla&quot;),</span>
+<span class="fc" id="L73">    QR(&quot;QR escaneados&quot;, &quot;QR&quot;, &quot;QR&quot;, &quot;Encuéntralo en el mapa y escanéalo&quot;),</span>
+<span class="fc" id="L74">    SELFIES(&quot;Mis selfies&quot;, &quot;selfie&quot;, &quot;selfies&quot;, &quot;Tómatela en el lugar después de escanear su QR&quot;);</span>
+
+    //LUG-03: &quot;Plaza de Armas&quot;, &quot;Cápsula de Plaza de Armas&quot;, &quot;QR de…&quot; o &quot;Selfie en…&quot;
+<span class="pc bpc" id="L77" title="3 of 4 branches missed.">    fun textoPorDescubrir(nombre: String): String = when (this) {</span>
+<span class="nc" id="L78">        LUGARES -&gt; nombre</span>
+<span class="nc" id="L79">        CAPSULAS -&gt; &quot;Cápsula de $nombre&quot;</span>
+<span class="nc" id="L80">        QR -&gt; &quot;QR de $nombre&quot;</span>
+<span class="fc" id="L81">        SELFIES -&gt; &quot;Selfie en $nombre&quot;</span>
+<span class="fc" id="L82">    }</span>
+}
+
+//Lo que se escribe bajo el nombre (LUG-02): &quot;Recién descubierto&quot;, &quot;Falta la cápsula&quot;, &quot;Falta la selfie&quot; o &quot;Completado&quot;
+<span class="pc" id="L86">enum class EstadoLugar(val texto: String) {</span>
+<span class="fc" id="L87">    RECIEN_DESCUBIERTO(&quot;Recién descubierto&quot;),</span>
+<span class="fc" id="L88">    FALTA_CAPSULA(&quot;Falta la cápsula&quot;),</span>
+<span class="fc" id="L89">    FALTA_SELFIE(&quot;Falta la selfie&quot;),</span>
+<span class="fc" id="L90">    COMPLETADO(&quot;Completado&quot;)</span>
+}
+
+//Sirve para las cuatro listas: en cápsulas, &quot;En curso&quot; son las por ver y &quot;Completados&quot; las vistas;
+//en las demás, según si el lugar está completo
+<span class="pc" id="L95">enum class FiltroLugares(val texto: String) {</span>
+<span class="fc" id="L96">    TODOS(&quot;Todos&quot;),</span>
+<span class="fc" id="L97">    EN_CURSO(&quot;En curso&quot;),</span>
+<span class="fc" id="L98">    COMPLETADOS(&quot;Completados&quot;)</span>
+}
+
+<span class="pc" id="L101">enum class OrdenLugares(val texto: String) {</span>
+<span class="fc" id="L102">    RECIENTES(&quot;Más recientes&quot;),</span>
+<span class="fc" id="L103">    NOMBRE(&quot;Nombre (A-Z)&quot;),</span>
+<span class="fc" id="L104">    PUNTOS(&quot;Más puntos&quot;)</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
