@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EscanearViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.escanear</a> &gt; <span class="el_source">EscanearViewModel.kt</span></div><h1>EscanearViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.escanear
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosCompartidos
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.location.UbicacionRepository
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.DatosEscaneo
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.domain.rules.ReglaEscaneo
+import com.cookingplastic.triskeledu.domain.rules.ReglaQr
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.combine
+
+//Resultado de revisar un QR
+sealed interface ResultadoEscaneo {
+<span class="fc" id="L36">    data class Desbloqueado(</span>
+<span class="fc" id="L37">        val punto: PuntoInteres,</span>
+<span class="fc" id="L38">        val distanciaMetros: Double</span>
+    ) : ResultadoEscaneo
+
+    //EXC-04: ya lo había escaneado; no se mide la distancia ni se suma
+<span class="fc" id="L42">    data class YaDescubierto(val punto: PuntoInteres) : ResultadoEscaneo</span>
+
+<span class="fc" id="L44">    data class Rechazado(val mensaje: String) : ResultadoEscaneo</span>
+}
+
+//La validación del escaneo: buscar el lugar por su QR, medir la distancia, aplicar la regla
+//de 100 m y registrar el progreso. Está aparte para poder probarla con las Fakes, sin Android
+<span class="fc" id="L49">class ProcesadorEscaneo(</span>
+<span class="fc" id="L50">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+<span class="fc" id="L51">    private val ubicacionRepository: UbicacionRepository,</span>
+<span class="fc" id="L52">    private val progresoRepository: ProgresoRepository</span>
+) {
+    suspend fun procesar(codigo: String, usuarioId: String?): ResultadoEscaneo {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (usuarioId == null) return ResultadoEscaneo.Rechazado(&quot;Inicia sesión para guardar tus lugares&quot;)</span>
+
+        //EXC-04: un QR que no es del juego, o de un lugar desactivado o eliminado, no desbloquea nada.
+        //SEG-03: el lugar se busca por el código sin la firma; la firma la revisa el servidor al sincronizar
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        val punto = puntoInteresRepository.obtenerPorCodigoQr(ReglaQr.sinFirma(codigo))</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            ?: return ResultadoEscaneo.Rechazado(if (ReglaQr.esCodigoDelJuego(codigo)) LUGAR_NO_DISPONIBLE else CODIGO_AJENO)</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (!punto.activo) return ResultadoEscaneo.Rechazado(LUGAR_NO_DISPONIBLE)</span>
+
+        //EXC-04: si ya lo tenía, se abre su detalle aunque esté lejos, y no suma de nuevo
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (progresoRepository.progresoDePunto(usuarioId, punto.id).first() != null) {</span>
+<span class="fc" id="L65">            return ResultadoEscaneo.YaDescubierto(punto)</span>
+        }
+
+        //sin GPS no se escanea
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        val lectura = ubicacionRepository.lecturaParaEscaneo()</span>
+<span class="nc" id="L70">            ?: return ResultadoEscaneo.Rechazado(&quot;Activa el GPS para escanear&quot;)</span>
+        //SEG-01: con una app de ubicación falsa no se escanea
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (lectura.simulada) return ResultadoEscaneo.Rechazado(UBICACION_SIMULADA)</span>
+<span class="fc" id="L73">        val ubicacion = lectura.ubicacion</span>
+<span class="fc" id="L74">        val distancia = ubicacionRepository.distanciaMetros(ubicacion, punto.ubicacion)</span>
+
+        //regla de los 100 m
+<span class="fc" id="L77">        val rechazo = ReglaEscaneo.mensajeRechazo(distancia)</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (rechazo != null) return ResultadoEscaneo.Rechazado(rechazo)</span>
+
+        //fecha, ubicación, +10 puntos y sincronizado = false; si ya existía, no suma de nuevo
+<span class="fc" id="L81">        progresoRepository.registrarEscaneo(</span>
+<span class="fc" id="L82">            usuarioId, punto.id, ubicacion,</span>
+<span class="fc" id="L83">            DatosEscaneo(simulada = false, precision = lectura.precision, codigoQr = codigo.trim())</span>
+        )
+<span class="fc" id="L85">        return ResultadoEscaneo.Desbloqueado(punto, distancia)</span>
+    }
+
+    companion object {
+        //EXC-04: los mensajes del QR que no corresponde
+        const val CODIGO_AJENO = &quot;Este código no es de Aprendo IA&quot;
+        const val LUGAR_NO_DISPONIBLE = &quot;Este lugar no está disponible&quot;
+        const val YA_DESCUBIERTO = &quot;Ya descubriste este lugar&quot;
+        //SEG-01
+        const val UBICACION_SIMULADA = &quot;Tu ubicación parece simulada. Desactiva las apps de ubicación falsa para escanear&quot;
+    }
+}
+
+//Guarda el estado de Escanear. Como es un ViewModel, no se pierde al girar el teléfono
+@OptIn(ExperimentalCoroutinesApi::class)
+<span class="fc" id="L100">class EscanearViewModel(</span>
+<span class="fc" id="L101">    private val procesador: ProcesadorEscaneo,</span>
+<span class="fc" id="L102">    private val ubicacionRepository: UbicacionRepository,</span>
+    usuarioRepository: UsuarioRepository
+<span class="fc" id="L104">) : ViewModel() {</span>
+
+    //privado y mutable: solo el ViewModel lo cambia
+<span class="fc" id="L107">    private val _estado = MutableStateFlow(EscanearUiState())</span>
+    //público y de solo lectura: la pantalla lo observa
+<span class="fc" id="L109">    val estado: StateFlow&lt;EscanearUiState&gt; = _estado.asStateFlow()</span>
+
+    private var usuarioId: String? = null
+<span class="fc" id="L112">    private val permisoUbicacion = MutableStateFlow(false)</span>
+<span class="fc" id="L113">    private val gpsEncendido = MutableStateFlow(true)</span>
+
+<span class="fc" id="L115">    init {</span>
+<span class="fc" id="L116">        viewModelScope.launch {</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            usuarioRepository.usuarioActual().collect { usuario -&gt; usuarioId = usuario?.id }</span>
+<span class="nc" id="L118">        }</span>
+        //el estado del GPS se muestra arriba; escucharlo además deja lista la última ubicación
+<span class="fc" id="L120">        viewModelScope.launch {</span>
+<span class="fc bfc" id="L121" title="All 4 branches covered.">            combine(permisoUbicacion, gpsEncendido) { concedido, encendido -&gt; concedido to encendido }.flatMapLatest { (concedido, encendido) -&gt;</span>
+<span class="fc" id="L122">                if (!concedido) {</span>
+<span class="fc" id="L123">                    flowOf(EstadoGps.SIN_PERMISO)</span>
+<span class="fc" id="L124">                } else if (!encendido) {</span>
+<span class="fc" id="L125">                    flowOf(EstadoGps.APAGADO)</span>
+                } else {
+<span class="fc" id="L127">                    ubicacionRepository.ubicaciones()</span>
+<span class="fc" id="L128">                        .map { EstadoGps.ACTIVO }</span>
+<span class="fc" id="L129">                        .onStart { emit(EstadoGps.BUSCANDO) }</span>
+<span class="fc" id="L130">                        .catch { emit(EstadoGps.SIN_SENAL) }</span>
+<span class="fc" id="L131">                }</span>
+<span class="fc" id="L132">            }.collect { gps -&gt; _estado.update { it.copy(gps = gps) } }</span>
+<span class="nc" id="L133">        }</span>
+<span class="fc" id="L134">    }</span>
+
+    fun onEvent(evento: EscanearUiEvent) {
+<span class="fc" id="L137">        when (evento) {</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            is EscanearUiEvent.OnPermisoCamara -&gt; _estado.update { it.copy(permisoCamara = evento.concedido) }</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            is EscanearUiEvent.OnPermisoUbicacion -&gt; permisoUbicacion.value = evento.concedido</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            is EscanearUiEvent.OnGpsEncendido -&gt; gpsEncendido.value = evento.encendido</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            is EscanearUiEvent.OnCodigoLeido -&gt; codigoLeido(evento.codigo)</span>
+<span class="fc" id="L142">            EscanearUiEvent.OnEscanearOtro -&gt; _estado.update {</span>
+<span class="fc" id="L143">                it.copy(codigoLeido = null, mensajeRechazo = null, encontrado = null, yaDescubierto = null)</span>
+            }
+        }
+<span class="fc" id="L146">    }</span>
+
+    private fun codigoLeido(codigo: String) {
+        //la cámara ve el mismo QR muchas veces por segundo: solo se toma el primero
+<span class="fc" id="L150">        val actual = _estado.value</span>
+<span class="pc bpc" id="L151" title="1 of 4 branches missed.">        if (actual.procesando || actual.codigoLeido != null) return</span>
+        //EXC-01 y RN-05: sin ubicación la cámara no escanea; el aviso de abajo explica cómo activarla
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (actual.sinUbicacion) return</span>
+<span class="fc" id="L154">        val limpio = codigo.trim()</span>
+<span class="pc bpc" id="L155" title="2 of 4 branches missed.">        if (limpio.isEmpty()) return</span>
+<span class="fc" id="L156">        _estado.update { it.copy(codigoLeido = limpio, procesando = true, mensajeRechazo = null) }</span>
+
+<span class="fc" id="L158">        viewModelScope.launch {</span>
+<span class="fc" id="L159">            val resultado = try {</span>
+<span class="fc" id="L160">                procesador.procesar(limpio, usuarioId)</span>
+<span class="fc" id="L161">            } catch (e: Exception) {</span>
+<span class="fc" id="L162">                ResultadoEscaneo.Rechazado(&quot;No se pudo registrar el escaneo, intenta de nuevo&quot;)</span>
+            }
+<span class="fc" id="L164">            _estado.update {</span>
+<span class="fc" id="L165">                when (resultado) {</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                    is ResultadoEscaneo.Desbloqueado -&gt; it.copy(</span>
+<span class="fc" id="L167">                        procesando = false,</span>
+<span class="fc" id="L168">                        encontrado = LugarEncontrado(</span>
+<span class="fc" id="L169">                            puntoId = resultado.punto.id,</span>
+<span class="fc" id="L170">                            nombre = resultado.punto.nombre,</span>
+<span class="fc" id="L171">                            tipo = resultado.punto.tipo.descripcion,</span>
+<span class="fc" id="L172">                            distanciaMetros = resultado.distanciaMetros.roundToInt()</span>
+                        )
+                    )
+<span class="fc bfc" id="L175" title="All 2 branches covered.">                    is ResultadoEscaneo.YaDescubierto -&gt; it.copy(</span>
+<span class="fc" id="L176">                        procesando = false,</span>
+<span class="fc" id="L177">                        yaDescubierto = LugarYaDescubierto(resultado.punto.id, resultado.punto.nombre)</span>
+                    )
+<span class="fc" id="L179">                    is ResultadoEscaneo.Rechazado -&gt; it.copy(procesando = false, mensajeRechazo = resultado.mensaje)</span>
+<span class="fc" id="L180">                }</span>
+            }
+<span class="fc" id="L182">        }</span>
+<span class="fc" id="L183">    }</span>
+
+    companion object {
+<span class="pc" id="L186">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L187">            initializer {</span>
+<span class="nc" id="L188">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L189">                val ubicacion = RepositoriosCompartidos.ubicacion(app)</span>
+<span class="nc" id="L190">                EscanearViewModel(</span>
+<span class="nc" id="L191">                    procesador = ProcesadorEscaneo(</span>
+<span class="nc" id="L192">                        puntoInteresRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L193">                        ubicacionRepository = ubicacion,</span>
+<span class="nc" id="L194">                        progresoRepository = RepositoriosProgreso.progreso(app)</span>
+                    ),
+<span class="nc" id="L196">                    ubicacionRepository = ubicacion,</span>
+<span class="nc" id="L197">                    usuarioRepository = app.container.usuarioRepository</span>
+<span class="nc" id="L198">                )</span>
+            }
+<span class="fc" id="L200">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

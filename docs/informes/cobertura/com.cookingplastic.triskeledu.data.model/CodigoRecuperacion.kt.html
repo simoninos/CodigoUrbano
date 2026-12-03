@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CodigoRecuperacion.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.model</a> &gt; <span class="el_source">CodigoRecuperacion.kt</span></div><h1>CodigoRecuperacion.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.model
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.PrimaryKey
+
+//Código de 6 dígitos para recuperar la contraseña, simulado en el teléfono (SIM-01).
+//Una fila por usuario: un código nuevo reemplaza al anterior. Se guarda con hash y sal, como la contraseña
+@Entity(
+    tableName = &quot;codigos_recuperacion&quot;,
+    foreignKeys = [ForeignKey(entity = Usuario::class, parentColumns = [&quot;id&quot;], childColumns = [&quot;usuarioId&quot;], onDelete = ForeignKey.CASCADE)]
+)
+<span class="fc" id="L13">data class CodigoRecuperacion(</span>
+<span class="fc" id="L14">    @PrimaryKey</span>
+    val usuarioId: String,
+<span class="fc" id="L16">    val codigoHash: String,</span>
+<span class="fc" id="L17">    val codigoSal: String,</span>
+<span class="pc" id="L18">    val creadoEn: Long = System.currentTimeMillis(),</span>
+    //vence a los 15 minutos y sirve una sola vez
+<span class="fc" id="L20">    val venceEn: Long,</span>
+<span class="fc" id="L21">    val usado: Boolean = false</span>
+<span class="fc" id="L22">)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

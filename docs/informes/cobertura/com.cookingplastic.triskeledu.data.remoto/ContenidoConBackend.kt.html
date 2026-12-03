@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ContenidoConBackend.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">ContenidoConBackend.kt</span></div><h1>ContenidoConBackend.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.EstadoCapsula
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+
+//BKD-03: el CRUD de puntos del administrador (P09 y P10) contra ms-contenido. Primero escribe en el servidor,
+//que vuelve a revisar el rol y las reglas (RN-14, RN-30); solo si acepta, guarda en Room la versión que devolvió.
+//Si el servidor rechaza, el error (ErrorBackend) llega al ViewModel con su mensaje y en el teléfono no cambia nada.
+//Las lecturas siguen saliendo de Room, que se llena desde el servidor con ActualizadorContenido
+//Sin conexión no se edita nada: si el cambio no necesita llamar al servidor (guardar sin cambios), igual se
+//revisa que responda (EstadoServidor.exigir), para que el teléfono nunca quede con cambios que el servidor no tiene
+<span class="fc" id="L17">class PuntosConBackend(</span>
+<span class="fc" id="L18">    private val local: PuntoInteresRepository,</span>
+<span class="fc" id="L19">    private val api: BackendApi,</span>
+<span class="fc" id="L20">    private val estado: EstadoServidor? = null,</span>
+    //ADM-05: el administrador puede quitarle la cápsula a un punto desde P10; el creador no (lo hace al retirarla)
+<span class="pc" id="L22">    private val esAdministrador: suspend () -&gt; Boolean = { false }</span>
+<span class="fc" id="L23">) : PuntoInteresRepository by local {</span>
+
+<span class="fc" id="L25">    override suspend fun guardar(punto: PuntoInteres) {</span>
+<span class="fc" id="L26">        val anterior = local.obtenerPorId(punto.id).first()</span>
+<span class="fc" id="L27">        var servidor: PuntoDto? = null</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (anterior == null) {</span>
+            //ADM-08: punto nuevo; el servidor lo crea Inactivo o Sin cápsula con el mismo id del teléfono
+<span class="fc" id="L30">            servidor = llamar { api.crearPunto(PuntoEnvioDto.desde(punto)) }</span>
+<span class="pc bpc" id="L31" title="1 of 6 branches missed.">        } else if (cambiaronLosDatos(anterior, punto) || (quitaLaCapsula(anterior, punto) &amp;&amp; esAdministrador())) {</span>
+<span class="fc" id="L32">            servidor = llamar { api.editarPunto(punto.id, PuntoEnvioDto.desde(punto)) }</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">        } else if (punto.capsulaId != null &amp;&amp; punto.capsulaId != anterior.capsulaId) {</span>
+            //CRE-08: el creador solo asocia su cápsula (no puede editar el resto del punto: 403)
+<span class="fc" id="L35">            servidor = llamar { api.asociarCapsula(punto.id, AsociarDto(punto.capsulaId)) }</span>
+        }
+        //el creador quita la cápsula al retirarla: el servidor ya soltó el punto (CapsulasConBackend.retirar)
+<span class="pc bpc" id="L38" title="1 of 8 branches missed.">        if (punto.activo != (servidor?.activo ?: anterior?.activo ?: false)) {</span>
+<span class="fc" id="L39">            servidor = llamar { api.cambiarActivo(punto.id, ActivoDto(punto.activo)) }</span>
+        }
+<span class="pc bpc" id="L41" title="3 of 4 branches missed.">        if (servidor == null) estado?.exigir()</span>
+<span class="pc bpc" id="L42" title="2 of 4 branches missed.">        local.guardar(servidor?.aPunto() ?: punto)</span>
+<span class="fc" id="L43">    }</span>
+
+    private fun quitaLaCapsula(anterior: PuntoInteres, nuevo: PuntoInteres) =
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        anterior.capsulaId != null &amp;&amp; nuevo.capsulaId == null</span>
+
+    //ADM-09: el servidor responde 409 con lo que falta si el punto no puede activarse (RN-14)
+<span class="fc" id="L49">    override suspend fun cambiarActivo(id: String, activo: Boolean): Boolean {</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        val servidor = llamar { api.cambiarActivo(id, ActivoDto(activo)) }</span>
+<span class="fc" id="L51">        local.guardar(servidor.aPunto())</span>
+<span class="fc" id="L52">        return true</span>
+    }
+
+    //RN-30: el servidor responde 409 si alguien ya escaneó el punto, aunque este teléfono no lo sepa
+    override suspend fun eliminar(id: String) {
+<span class="fc" id="L57">        llamarSinCuerpo { api.eliminarPunto(id) }</span>
+<span class="fc" id="L58">        local.eliminar(id)</span>
+<span class="fc" id="L59">    }</span>
+
+    //nombre, descripción, tipo, ubicación, imagen, enlace o QR: lo que solo edita el administrador
+    private fun cambiaronLosDatos(anterior: PuntoInteres, nuevo: PuntoInteres): Boolean =
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        anterior.copy(capsulaId = nuevo.capsulaId, activo = nuevo.activo, actualizadoEn = nuevo.actualizadoEn) != nuevo</span>
+}
+
+//BKD-03: las cápsulas del creador (P17 a P18-B) contra ms-contenido, con el mismo esquema que PuntosConBackend.
+//GestorCapsulas cambia el estado con guardar(); aquí cada cambio de estado se traduce a su endpoint
+<span class="fc" id="L68">class CapsulasConBackend(</span>
+<span class="fc" id="L69">    private val local: CapsulaRepository,</span>
+<span class="fc" id="L70">    private val api: BackendApi,</span>
+<span class="fc" id="L71">    private val estado: EstadoServidor? = null</span>
+<span class="fc" id="L72">) : CapsulaRepository by local {</span>
+
+<span class="fc" id="L74">    override suspend fun guardar(capsula: Capsula) {</span>
+<span class="fc" id="L75">        val anterior = local.obtenerPorId(capsula.id)</span>
+<span class="fc" id="L76">        var llamo = true</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (anterior == null) {</span>
+            //CRE-02: el servidor la crea como BORRADOR del creador del token
+<span class="fc" id="L79">            llamar { api.crearCapsula(CapsulaEnvioDto.desde(capsula)) }</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        } else if (CapsulaEnvioDto.desde(anterior) != CapsulaEnvioDto.desde(capsula)) {</span>
+<span class="fc" id="L81">            llamar { api.editarCapsula(capsula.id, CapsulaEnvioDto.desde(capsula)) }</span>
+        } else {
+<span class="fc" id="L83">            llamo = false</span>
+        }
+<span class="fc bfc" id="L85" title="All 4 branches covered.">        val estadoServidor = anterior?.estado ?: EstadoCapsula.BORRADOR</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (capsula.estado != estadoServidor) {</span>
+            //CRE-05: publicar, o retirar (el servidor suelta el punto si estaba inactivo, RN-21)
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            llamar { if (capsula.estado == EstadoCapsula.PUBLICADA) api.publicarCapsula(capsula.id) else api.retirarCapsula(capsula.id) }</span>
+<span class="fc" id="L89">            llamo = true</span>
+        }
+        //sin conexión no se guarda ni siquiera una cápsula sin cambios
+<span class="pc bpc" id="L92" title="3 of 4 branches missed.">        if (!llamo) estado?.exigir()</span>
+<span class="fc" id="L93">        local.guardar(capsula)</span>
+<span class="fc" id="L94">    }</span>
+
+    override suspend fun eliminar(id: String) {
+<span class="fc" id="L97">        llamarSinCuerpo { api.eliminarCapsula(id) }</span>
+<span class="fc" id="L98">        local.eliminar(id)</span>
+<span class="fc" id="L99">    }</span>
+}
+
+//Lo que se trajo del servidor en una actualización
+<span class="pc" id="L103">data class ResumenActualizacion(val capsulas: Int, val puntos: Int)</span>
+
+//Trae las cápsulas y los puntos que el usuario puede ver (según su rol, RN-15) y los deja en Room, que es lo que
+//leen las pantallas. Recibe los repositorios de Room directo, no los ConBackend: si no, cada fila volvería al servidor
+<span class="fc" id="L107">class ActualizadorContenido(</span>
+<span class="fc" id="L108">    private val api: BackendApi,</span>
+<span class="fc" id="L109">    private val capsulasLocales: CapsulaRepository,</span>
+<span class="fc" id="L110">    private val puntosLocales: PuntoInteresRepository</span>
+) {
+<span class="fc" id="L112">    suspend fun actualizar(): ResumenActualizacion {</span>
+        //primero las cápsulas: los puntos las referencian (clave foránea en Room)
+<span class="fc" id="L114">        val capsulas = llamar { api.capsulas() }.count { guardarSinFallar { capsulasLocales.guardar(it.aCapsula()) } }</span>
+<span class="fc" id="L115">        val puntos = llamar { api.puntos() }.count { guardarSinFallar { puntosLocales.guardar(it.aPunto()) } }</span>
+<span class="fc" id="L116">        return ResumenActualizacion(capsulas, puntos)</span>
+    }
+
+    //una fila que no calza con Room (por ejemplo, la cápsula de un creador que este teléfono no conoce) se salta;
+    //las demás se guardan igual
+<span class="fc" id="L121">    private suspend fun guardarSinFallar(guardar: suspend () -&gt; Unit): Boolean = try {</span>
+<span class="fc" id="L122">        guardar()</span>
+<span class="fc" id="L123">        true</span>
+<span class="nc" id="L124">    } catch (e: CancellationException) {</span>
+<span class="nc" id="L125">        throw e</span>
+<span class="fc" id="L126">    } catch (e: Exception) {</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        false</span>
+<span class="fc" id="L128">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

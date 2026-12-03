@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BackendDtos.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">BackendDtos.kt</span></div><h1>BackendDtos.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.CategoriaCapsula
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.model.EstadoCapsula
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.TipoPuntoInteres
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.sincronizacion.MotivoRechazo
+import com.cookingplastic.triskeledu.data.sincronizacion.RespuestaRegistro
+
+//DTO: lo que viaja como JSON entre la app y el backend. Tienen los mismos nombres de campo que los records
+//de Java del backend (Gson los asocia por nombre). Se separan de las entidades de Room para que un cambio
+//en la base del teléfono no cambie el contrato con el servidor, y al revés
+
+// ---- ms-usuarios ----
+<span class="fc" id="L22">data class RegistroDto(</span>
+<span class="fc" id="L23">    val id: String,</span>
+<span class="pc" id="L24">    val username: String,</span>
+<span class="pc" id="L25">    val correo: String,</span>
+<span class="pc" id="L26">    val clave: String,</span>
+<span class="pc" id="L27">    val aceptaTerminos: Boolean,</span>
+<span class="pc" id="L28">    val terminosVersion: String,</span>
+<span class="fc" id="L29">    val quiereSerCreador: Boolean</span>
+)
+
+//SEG-05: desafio y atestacion son para Key Attestation; null si el teléfono no pudo crear la clave
+<span class="fc" id="L33">data class LoginDto(</span>
+<span class="pc" id="L34">    val correo: String,</span>
+<span class="pc" id="L35">    val clave: String,</span>
+<span class="pc" id="L36">    val desafio: String? = null,</span>
+<span class="pc" id="L37">    val atestacion: List&lt;String&gt;? = null</span>
+<span class="fc" id="L38">)</span>
+
+<span class="pc" id="L40">data class DesafioDto(val desafio: String, val expiraEn: Long)</span>
+
+//token es null si la cuenta está en revisión (RN-29)
+<span class="fc" id="L43">data class SesionDto(</span>
+<span class="fc" id="L44">    val token: String?,</span>
+<span class="pc" id="L45">    val expiraEn: Long?,</span>
+<span class="fc" id="L46">    val cuentaEnRevision: Boolean,</span>
+<span class="fc" id="L47">    val usuario: UsuarioDto</span>
+)
+
+<span class="fc" id="L50">data class UsuarioDto(</span>
+<span class="fc" id="L51">    val id: String,</span>
+<span class="pc" id="L52">    val username: String,</span>
+<span class="pc" id="L53">    val correo: String,</span>
+<span class="fc" id="L54">    val rol: RolUsuario,</span>
+<span class="pc" id="L55">    val terminosVersion: String?,</span>
+<span class="pc" id="L56">    val terminosAceptadosEn: Long,</span>
+<span class="pc" id="L57">    val creadoEn: Long,</span>
+<span class="pc" id="L58">    val solicitudCreador: EstadoSolicitud?,</span>
+<span class="pc" id="L59">    val solicitadoEn: Long?,</span>
+<span class="pc" id="L60">    val solicitudResueltaEn: Long?</span>
+) {
+    //el servidor nunca manda la contraseña: el hash local lo pone quien llama (UsuariosConBackend)
+<span class="fc" id="L63">    fun aUsuario(claveHash: String, claveSal: String) = Usuario(</span>
+<span class="fc" id="L64">        id = id,</span>
+<span class="fc" id="L65">        username = username,</span>
+<span class="fc" id="L66">        correo = correo,</span>
+<span class="fc" id="L67">        claveHash = claveHash,</span>
+<span class="fc" id="L68">        claveSal = claveSal,</span>
+<span class="fc" id="L69">        rol = rol,</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        terminosVersion = terminosVersion ?: &quot;&quot;,</span>
+<span class="fc" id="L71">        terminosAceptadosEn = terminosAceptadosEn,</span>
+<span class="fc" id="L72">        creadoEn = creadoEn,</span>
+<span class="fc" id="L73">        solicitudCreador = solicitudCreador,</span>
+<span class="fc" id="L74">        solicitadoEn = solicitadoEn,</span>
+<span class="fc" id="L75">        solicitudResueltaEn = solicitudResueltaEn</span>
+<span class="fc" id="L76">    )</span>
+}
+
+// ---- ms-contenido ----
+<span class="fc" id="L80">data class PuntoDto(</span>
+<span class="fc" id="L81">    val id: String,</span>
+<span class="pc" id="L82">    val nombre: String,</span>
+<span class="pc" id="L83">    val descripcion: String?,</span>
+<span class="pc" id="L84">    val tipo: TipoPuntoInteres,</span>
+<span class="pc" id="L85">    val latitud: Double,</span>
+<span class="pc" id="L86">    val longitud: Double,</span>
+<span class="pc" id="L87">    val altitud: Double,</span>
+<span class="pc" id="L88">    val imagenUri: String,</span>
+<span class="pc" id="L89">    val descubreMasUrl: String?,</span>
+<span class="fc" id="L90">    val codigoQr: String,</span>
+<span class="pc" id="L91">    val capsulaId: String?,</span>
+<span class="fc" id="L92">    val activo: Boolean,</span>
+<span class="pc" id="L93">    val actualizadoEn: Long</span>
+) {
+<span class="fc" id="L95">    fun aPunto() = PuntoInteres(</span>
+<span class="fc" id="L96">        id = id,</span>
+<span class="fc" id="L97">        nombre = nombre,</span>
+<span class="fc" id="L98">        descripcion = descripcion,</span>
+<span class="fc" id="L99">        tipo = tipo,</span>
+<span class="fc" id="L100">        ubicacion = Ubicacion(latitud = latitud, longitud = longitud, altitud = altitud),</span>
+<span class="fc" id="L101">        imagenUri = imagenUri,</span>
+<span class="fc" id="L102">        descubreMasUrl = descubreMasUrl,</span>
+<span class="fc" id="L103">        codigoQr = codigoQr,</span>
+<span class="fc" id="L104">        capsulaId = capsulaId,</span>
+<span class="fc" id="L105">        activo = activo,</span>
+<span class="fc" id="L106">        actualizadoEn = actualizadoEn</span>
+<span class="fc" id="L107">    )</span>
+}
+
+//P10: lo que envía el administrador. El servidor no recibe &quot;activo&quot;: se cambia con su propio endpoint (ADM-09)
+<span class="fc" id="L111">data class PuntoEnvioDto(</span>
+<span class="fc" id="L112">    val id: String,</span>
+<span class="fc" id="L113">    val nombre: String,</span>
+<span class="pc" id="L114">    val descripcion: String?,</span>
+<span class="pc" id="L115">    val tipo: TipoPuntoInteres,</span>
+<span class="pc" id="L116">    val latitud: Double,</span>
+<span class="pc" id="L117">    val longitud: Double,</span>
+<span class="pc" id="L118">    val altitud: Double,</span>
+<span class="pc" id="L119">    val imagenUri: String,</span>
+<span class="pc" id="L120">    val descubreMasUrl: String?,</span>
+<span class="fc" id="L121">    val codigoQr: String?,</span>
+<span class="fc" id="L122">    val capsulaId: String?</span>
+) {
+    companion object {
+<span class="fc" id="L125">        fun desde(p: PuntoInteres) = PuntoEnvioDto(</span>
+<span class="fc" id="L126">            id = p.id,</span>
+<span class="fc" id="L127">            nombre = p.nombre,</span>
+<span class="fc" id="L128">            descripcion = p.descripcion,</span>
+<span class="fc" id="L129">            tipo = p.tipo,</span>
+<span class="fc" id="L130">            latitud = p.ubicacion.latitud,</span>
+<span class="fc" id="L131">            longitud = p.ubicacion.longitud,</span>
+<span class="fc" id="L132">            altitud = p.ubicacion.altitud,</span>
+<span class="fc" id="L133">            imagenUri = p.imagenUri,</span>
+<span class="fc" id="L134">            descubreMasUrl = p.descubreMasUrl,</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            codigoQr = p.codigoQr.ifBlank { null },</span>
+<span class="fc" id="L136">            capsulaId = p.capsulaId</span>
+<span class="fc" id="L137">        )</span>
+    }
+}
+
+<span class="pc" id="L141">data class ActivoDto(val activo: Boolean)</span>
+
+<span class="pc" id="L143">data class AsociarDto(val capsulaId: String)</span>
+
+<span class="fc" id="L145">data class CapsulaDto(</span>
+<span class="pc" id="L146">    val id: String,</span>
+<span class="pc" id="L147">    val titulo: String,</span>
+<span class="pc" id="L148">    val descripcion: String?,</span>
+<span class="pc" id="L149">    val urlStream: String?,</span>
+<span class="pc" id="L150">    val categoria: CategoriaCapsula,</span>
+<span class="pc" id="L151">    val duracionSegundos: Int,</span>
+<span class="pc" id="L152">    val estado: EstadoCapsula,</span>
+<span class="pc" id="L153">    val creadorId: String,</span>
+<span class="pc" id="L154">    val creadaEn: Long,</span>
+<span class="pc" id="L155">    val publicadaEn: Long?</span>
+) {
+<span class="fc" id="L157">    fun aCapsula() = Capsula(</span>
+<span class="fc" id="L158">        id = id,</span>
+<span class="fc" id="L159">        titulo = titulo,</span>
+<span class="fc" id="L160">        descripcion = descripcion,</span>
+<span class="fc" id="L161">        urlStream = urlStream,</span>
+<span class="fc" id="L162">        categoria = categoria,</span>
+<span class="fc" id="L163">        duracionSegundos = duracionSegundos,</span>
+<span class="fc" id="L164">        estado = estado,</span>
+<span class="fc" id="L165">        creadorId = creadorId,</span>
+<span class="fc" id="L166">        creadaEn = creadaEn,</span>
+<span class="fc" id="L167">        publicadaEn = publicadaEn</span>
+<span class="fc" id="L168">    )</span>
+}
+
+<span class="fc" id="L171">data class CapsulaEnvioDto(</span>
+<span class="pc" id="L172">    val id: String,</span>
+<span class="fc" id="L173">    val titulo: String,</span>
+<span class="pc" id="L174">    val descripcion: String?,</span>
+<span class="pc" id="L175">    val urlStream: String?,</span>
+<span class="pc" id="L176">    val categoria: CategoriaCapsula,</span>
+<span class="pc" id="L177">    val duracionSegundos: Int</span>
+) {
+    companion object {
+<span class="fc" id="L180">        fun desde(c: Capsula) = CapsulaEnvioDto(c.id, c.titulo, c.descripcion, c.urlStream, c.categoria, c.duracionSegundos)</span>
+    }
+}
+
+// ---- ms-progreso ----
+//ESC-02: una fila de progreso_puntos. Los puntos no viajan: los calcula el servidor (BKD-05)
+<span class="pc" id="L186">data class EscaneoDto(</span>
+<span class="pc" id="L187">    val id: String,</span>
+<span class="pc" id="L188">    val puntoId: String,</span>
+<span class="pc" id="L189">    val escaneadoEn: Long,</span>
+<span class="pc" id="L190">    val latitud: Double,</span>
+<span class="pc" id="L191">    val longitud: Double,</span>
+<span class="pc" id="L192">    val altitud: Double,</span>
+<span class="pc" id="L193">    val capsulaVistaEn: Long?,</span>
+<span class="pc" id="L194">    val selfieEn: Long?,</span>
+<span class="pc" id="L195">    val selfieUri: String?,</span>
+    //SEG-01, SEG-03 y SEG-05: lo revisa ms-progreso
+<span class="pc" id="L197">    val simulada: Boolean = false,</span>
+<span class="pc" id="L198">    val precision: Double? = null,</span>
+<span class="pc" id="L199">    val codigoQr: String? = null,</span>
+<span class="pc" id="L200">    val firma: String? = null</span>
+<span class="nc" id="L201">) {</span>
+    companion object {
+        //firma: la de la clave del teléfono sobre textoFirmado(p), o null si no hay clave
+<span class="pc" id="L204">        fun desde(p: ProgresoPunto, firma: String? = null) = EscaneoDto(</span>
+<span class="fc" id="L205">            id = p.id,</span>
+<span class="fc" id="L206">            puntoId = p.puntoId,</span>
+<span class="fc" id="L207">            escaneadoEn = p.escaneadoEn,</span>
+<span class="fc" id="L208">            latitud = p.escaneoUbicacion.latitud,</span>
+<span class="fc" id="L209">            longitud = p.escaneoUbicacion.longitud,</span>
+<span class="fc" id="L210">            altitud = p.escaneoUbicacion.altitud,</span>
+<span class="fc" id="L211">            capsulaVistaEn = p.capsulaVistaEn,</span>
+<span class="fc" id="L212">            selfieEn = p.selfieEn,</span>
+<span class="fc" id="L213">            selfieUri = p.selfieUri,</span>
+<span class="fc" id="L214">            simulada = p.escaneoSimulado,</span>
+<span class="fc" id="L215">            precision = p.escaneoPrecision,</span>
+<span class="fc" id="L216">            codigoQr = p.codigoQrLeido,</span>
+<span class="fc" id="L217">            firma = firma</span>
+<span class="fc" id="L218">        )</span>
+    }
+}
+
+<span class="nc" id="L222">data class ComentarioDto(val id: String, val puntoId: String, val texto: String, val creadoEn: Long) {</span>
+    companion object {
+<span class="nc" id="L224">        fun desde(c: Comentario) = ComentarioDto(c.id, c.puntoId, c.texto, c.creadoEn)</span>
+    }
+}
+
+//EXC-08: el servidor responde una fila por cada registro enviado
+<span class="nc" id="L229">data class RespuestaRegistroDto(val id: String, val aceptado: Boolean, val motivo: String?) {</span>
+    //un motivo que la app no conoce se trata como duplicado: igual se quita del teléfono con su aviso
+<span class="fc" id="L231">    fun aRespuesta() = RespuestaRegistro(</span>
+<span class="fc" id="L232">        id = id,</span>
+<span class="fc bfc" id="L233" title="All 8 branches covered.">        motivo = if (aceptado) null else MotivoRechazo.entries.find { it.name == motivo } ?: MotivoRechazo.DUPLICADO</span>
+<span class="fc" id="L234">    )</span>
+}
+
+<span class="fc" id="L237">data class FilaRankingDto(val posicion: Int, val usuarioId: String, val username: String?, val puntos: Int)</span>
+
+<span class="pc" id="L239">data class RankingDto(val periodo: String, val filas: List&lt;FilaRankingDto&gt;, val miPosicion: FilaRankingDto?)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

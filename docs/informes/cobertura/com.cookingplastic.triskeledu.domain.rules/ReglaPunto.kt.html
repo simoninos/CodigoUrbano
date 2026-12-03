@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReglaPunto.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.domain.rules</a> &gt; <span class="el_source">ReglaPunto.kt</span></div><h1>ReglaPunto.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.domain.rules
+
+import com.cookingplastic.triskeledu.data.model.EstadoAdminPunto
+
+//Reglas de los puntos para el administrador (RN-27, RN-30, ADM-09). Solo lógica: se prueba sin Android
+object ReglaPunto {
+
+    const val ELIMINAR_CON_PROGRESO = &quot;Ya hay usuarios con progreso aquí: desactívalo en vez de eliminarlo&quot;
+    const val ACTIVAR_SIN_CAPSULA = &quot;Asocia una cápsula publicada para activarlo&quot;
+
+    //RN-30: solo se elimina un punto que nadie escaneó; si no, se desactiva y no se pierden los puntos de nadie
+<span class="fc bfc" id="L12" title="All 2 branches covered.">    fun motivoNoEliminable(escaneos: Int): String? = if (escaneos &gt; 0) ELIMINAR_CON_PROGRESO else null</span>
+
+    //RN-27 y ADM-09: con Sin cápsula el interruptor queda bloqueado
+<span class="fc bfc" id="L15" title="All 2 branches covered.">    fun interruptorBloqueado(estado: EstadoAdminPunto): Boolean = estado == EstadoAdminPunto.SIN_CAPSULA</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

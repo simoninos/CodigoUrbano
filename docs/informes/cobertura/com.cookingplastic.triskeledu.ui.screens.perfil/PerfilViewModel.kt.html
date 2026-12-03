@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PerfilViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.perfil</a> &gt; <span class="el_source">PerfilViewModel.kt</span></div><h1>PerfilViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.perfil
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.domain.rules.ReglaNivel
+import com.cookingplastic.triskeledu.domain.rules.Validaciones
+import com.cookingplastic.triskeledu.domain.rules.primerCampoConError
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P15 · Mi perfil (PER-02): muestra los datos de la cuenta y permite cambiar el nombre de usuario (mismas reglas
+//del registro, único) y la contraseña (la actual, la nueva y su repetición). Los errores siguen RN-18
+<span class="fc" id="L30">class PerfilViewModel(</span>
+<span class="fc" id="L31">    private val usuarioRepository: UsuarioRepository,</span>
+    progresoRepository: ProgresoRepository
+<span class="fc" id="L33">) : ViewModel() {</span>
+
+<span class="fc" id="L35">    private val _estado = MutableStateFlow(PerfilUiState())</span>
+<span class="fc" id="L36">    val estado: StateFlow&lt;PerfilUiState&gt; = _estado.asStateFlow()</span>
+
+    private var usuarioId: String? = null
+
+<span class="fc" id="L40">    init {</span>
+<span class="fc" id="L41">        @OptIn(ExperimentalCoroutinesApi::class)</span>
+<span class="fc" id="L42">        val usuarioYPuntos = usuarioRepository.usuarioActual().filterNotNull().flatMapLatest { usuario -&gt;</span>
+<span class="fc" id="L43">            if (usuario.rol == RolUsuario.ADMINISTRADOR) flowOf(usuario to null)</span>
+<span class="fc" id="L44">            else progresoRepository.totalPuntos(usuario.id).map { usuario to it }</span>
+        }
+<span class="fc" id="L46">        viewModelScope.launch {</span>
+<span class="fc" id="L47">            usuarioYPuntos.collect { (usuario, puntos) -&gt; mostrar(usuario, puntos) }</span>
+<span class="nc" id="L48">        }</span>
+<span class="fc" id="L49">    }</span>
+
+    //al cambiar el nombre, el usuario conectado vuelve a llegar: lo escrito se reemplaza por lo guardado
+    private fun mostrar(usuario: Usuario, puntos: Int?) {
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        val primeraVez = usuarioId == null</span>
+<span class="fc" id="L54">        usuarioId = usuario.id</span>
+<span class="fc" id="L55">        _estado.update {</span>
+<span class="fc" id="L56">            it.copy(</span>
+<span class="fc" id="L57">                usernameGuardado = usuario.username,</span>
+<span class="pc bpc" id="L58" title="1 of 4 branches missed.">                username = if (primeraVez || !it.cambiaUsername) usuario.username else it.username,</span>
+<span class="fc" id="L59">                correo = usuario.correo,</span>
+<span class="fc" id="L60">                rol = usuario.rol,</span>
+<span class="fc" id="L61">                creadoEn = usuario.creadoEn,</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                nivel = puntos?.let { p -&gt; ReglaNivel.nivelDesde(p) },</span>
+<span class="fc" id="L63">                cargando = false</span>
+<span class="fc" id="L64">            )</span>
+        }
+<span class="fc" id="L66">    }</span>
+
+    fun onEvent(evento: PerfilUiEvent) {
+<span class="fc" id="L69">        when (evento) {</span>
+            //si el campo ya mostraba un error, se revisa al escribir para que desaparezca apenas se corrige
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            is PerfilUiEvent.OnUsernameChange -&gt; _estado.update {</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">                it.copy(username = evento.valor, errorUsername = it.errorUsername?.let { Validaciones.validarUsername(evento.valor.trim()) })</span>
+            }
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            is PerfilUiEvent.OnClaveActualChange -&gt; _estado.update { it.copy(claveActual = evento.valor, errorClaveActual = null) }</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            is PerfilUiEvent.OnClaveNuevaChange -&gt; _estado.update {</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">                it.copy(claveNueva = evento.valor, errorClaveNueva = it.errorClaveNueva?.let { Validaciones.validarClaveRegistro(evento.valor) })</span>
+            }
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            is PerfilUiEvent.OnRepetirClaveChange -&gt; _estado.update {</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                it.copy(repetirClave = evento.valor, errorRepetir = it.errorRepetir?.let { _ -&gt; Validaciones.validarRepetirClave(it.claveNueva, evento.valor) })</span>
+            }
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">            PerfilUiEvent.OnGuardar -&gt; guardar()</span>
+<span class="nc" id="L82">            PerfilUiEvent.OnMensajeMostrado -&gt; _estado.update { it.copy(mensaje = null) }</span>
+        }
+<span class="fc" id="L84">    }</span>
+
+    private fun guardar() {
+<span class="fc" id="L87">        val actual = _estado.value</span>
+<span class="fc" id="L88">        val id = usuarioId</span>
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">        if (actual.guardando || id == null) return</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        if (!actual.hayCambios) {</span>
+<span class="nc" id="L91">            _estado.update { it.copy(mensaje = &quot;No hay cambios para guardar&quot;) }</span>
+<span class="nc" id="L92">            return</span>
+        }
+        //RN-18: se revisa todo y el foco va al primer campo con error
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        val errorUsername = if (actual.cambiaUsername) Validaciones.validarUsername(actual.username.trim()) else null</span>
+<span class="fc bfc" id="L96" title="All 6 branches covered.">        val errorActual = if (actual.cambiaClave &amp;&amp; actual.claveActual.isEmpty()) &quot;Ingresa tu contraseña actual&quot; else null</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        val errorNueva = if (actual.cambiaClave) Validaciones.validarClaveRegistro(actual.claveNueva) else null</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        val errorRepetir = if (actual.cambiaClave) Validaciones.validarRepetirClave(actual.claveNueva, actual.repetirClave) else null</span>
+<span class="fc" id="L99">        val campo = primerCampoConError(</span>
+<span class="fc" id="L100">            CampoPerfil.USERNAME to errorUsername,</span>
+<span class="fc" id="L101">            CampoPerfil.CLAVE_ACTUAL to errorActual,</span>
+<span class="fc" id="L102">            CampoPerfil.CLAVE_NUEVA to errorNueva,</span>
+<span class="fc" id="L103">            CampoPerfil.REPETIR to errorRepetir</span>
+        )
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (campo != null) {</span>
+<span class="fc" id="L106">            _estado.update {</span>
+<span class="fc" id="L107">                it.copy(</span>
+<span class="fc" id="L108">                    errorUsername = errorUsername, errorClaveActual = errorActual, errorClaveNueva = errorNueva,</span>
+<span class="fc" id="L109">                    errorRepetir = errorRepetir, campoConError = campo, intentoEnvio = it.intentoEnvio + 1</span>
+<span class="fc" id="L110">                )</span>
+            }
+<span class="fc" id="L112">            return</span>
+        }
+<span class="fc" id="L114">        _estado.update { it.copy(guardando = true, mensaje = null) }</span>
+<span class="fc" id="L115">        viewModelScope.launch {</span>
+<span class="fc" id="L116">            try {</span>
+<span class="fc" id="L117">                val nuevo = actual.username.trim()</span>
+                //primero se revisa todo lo que puede fallar; recién entonces se cambia algo
+<span class="fc bfc" id="L119" title="All 4 branches covered.">                if (actual.cambiaUsername &amp;&amp; usuarioRepository.existeUsername(nuevo)) {</span>
+<span class="fc" id="L120">                    falla(CampoPerfil.USERNAME) { it.copy(errorUsername = YA_EN_USO) }</span>
+<span class="fc" id="L121">                    return@launch</span>
+                }
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">                if (actual.cambiaClave &amp;&amp; !usuarioRepository.cambiarClave(id, actual.claveActual, actual.claveNueva)) {</span>
+<span class="fc" id="L124">                    falla(CampoPerfil.CLAVE_ACTUAL) { it.copy(errorClaveActual = CLAVE_INCORRECTA) }</span>
+<span class="fc" id="L125">                    return@launch</span>
+                }
+<span class="pc bpc" id="L127" title="2 of 4 branches missed.">                if (actual.cambiaUsername &amp;&amp; !usuarioRepository.cambiarUsername(id, nuevo)) {</span>
+<span class="nc" id="L128">                    falla(CampoPerfil.USERNAME) { it.copy(errorUsername = YA_EN_USO) }</span>
+<span class="nc" id="L129">                    return@launch</span>
+                }
+<span class="fc" id="L131">                _estado.update {</span>
+<span class="fc" id="L132">                    it.copy(</span>
+<span class="fc" id="L133">                        guardando = false, claveActual = &quot;&quot;, claveNueva = &quot;&quot;, repetirClave = &quot;&quot;,</span>
+<span class="fc" id="L134">                        errorUsername = null, errorClaveActual = null, errorClaveNueva = null, errorRepetir = null,</span>
+<span class="fc" id="L135">                        mensaje = &quot;Cambios guardados&quot;</span>
+<span class="fc" id="L136">                    )</span>
+                }
+<span class="nc" id="L138">            } catch (e: Exception) {</span>
+<span class="nc" id="L139">                _estado.update { it.copy(guardando = false, mensaje = &quot;No se pudieron guardar los cambios&quot;) }</span>
+            }
+<span class="fc" id="L141">        }</span>
+<span class="fc" id="L142">    }</span>
+
+    private fun falla(campo: CampoPerfil, cambio: (PerfilUiState) -&gt; PerfilUiState) {
+<span class="fc" id="L145">        _estado.update { cambio(it).copy(guardando = false, campoConError = campo, intentoEnvio = it.intentoEnvio + 1) }</span>
+<span class="fc" id="L146">    }</span>
+
+    companion object {
+        const val YA_EN_USO = &quot;Ese nombre ya está en uso&quot;
+        const val CLAVE_INCORRECTA = &quot;La contraseña actual no es correcta&quot;
+
+<span class="pc" id="L152">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L153">            initializer {</span>
+<span class="nc" id="L154">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L155">                PerfilViewModel(app.container.usuarioRepository, RepositoriosProgreso.progreso(app))</span>
+            }
+<span class="fc" id="L157">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

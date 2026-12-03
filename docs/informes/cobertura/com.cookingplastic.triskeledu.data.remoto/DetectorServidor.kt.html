@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DetectorServidor.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">DetectorServidor.kt</span></div><h1>DetectorServidor.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapMerge
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.util.concurrent.TimeUnit
+
+//BKD-01: modo automático del &quot;Servidor&quot;. Nadie escribe la IP: la app mira sus propias IPv4 de la red local (la del
+//punto de acceso del celular, el Wi-Fi o la del emulador) y pregunta a cada vecino de esa red si es el gateway de
+//Código Urbano. El gateway contesta en /api/descubrimiento con su nombre y los servicios que Eureka tiene arriba.
+//Las tres piezas son parámetros para probarlo sin red ni Android
+<span class="fc" id="L22">class DetectorServidor(</span>
+<span class="fc" id="L23">    private val ipsLocales: () -&gt; List&lt;String&gt; = ::ipv4Locales,</span>
+<span class="pc" id="L24">    private val esServidor: suspend (HttpUrl) -&gt; Boolean = { esGatewayCodigoUrbano(it) },</span>
+<span class="fc" id="L25">    private val puertos: List&lt;Int&gt; = DireccionServidor.PUERTOS_GATEWAY,</span>
+<span class="fc" id="L26">    private val simultaneas: Int = 64</span>
+<span class="fc" id="L27">) {</span>
+
+    //null si no hay gateway en ninguna de las redes del teléfono
+<span class="fc" id="L30">    suspend fun buscar(): HttpUrl? = withContext(Dispatchers.IO) {</span>
+<span class="fc" id="L31">        primeroQueResponda(candidatos(ipsLocales(), puertos))</span>
+<span class="fc" id="L32">    }</span>
+
+    //pregunta a varios a la vez y se queda con el primero que conteste; al encontrarlo se dejan de lanzar preguntas
+    @OptIn(FlowPreview::class)
+    suspend fun primeroQueResponda(urls: List&lt;HttpUrl&gt;): HttpUrl? =
+<span class="fc" id="L37">        urls.asFlow()</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            .flatMapMerge(simultaneas) { url -&gt; flow { if (esServidor(url)) emit(url) } }</span>
+<span class="fc" id="L39">            .firstOrNull()</span>
+
+    companion object {
+        const val RUTA_DESCUBRIMIENTO = &quot;api/descubrimiento&quot;
+        //lo que devuelve el gateway en &quot;servicio&quot;: así no se confunde con otro equipo que tenga el 8090 abierto
+        const val NOMBRE_GATEWAY = &quot;codigourbano-gateway&quot;
+
+        //Por cada IPv4 a.b.c.d del teléfono, sus vecinos a.b.c.1 a a.b.c.254 (menos la propia) en cada puerto.
+        //Una red /24 es la del punto de acceso de Android y la de casi todos los Wi-Fi
+        fun candidatos(ips: List&lt;String&gt;, puertos: List&lt;Int&gt;): List&lt;HttpUrl&gt; {
+<span class="fc" id="L49">            val propias = ips.toSet()</span>
+<span class="fc bfc" id="L50" title="All 8 branches covered.">            return ips.mapNotNull { ip -&gt; ip.split('.').takeIf { it.size == 4 }?.take(3)?.joinToString(&quot;.&quot;) }</span>
+<span class="fc" id="L51">                .distinct()</span>
+<span class="fc" id="L52">                .flatMap { red -&gt; (1..254).map { &quot;$red.$it&quot; } }</span>
+<span class="fc" id="L53">                .filterNot { it in propias }</span>
+<span class="fc" id="L54">                .flatMap { anfitrion -&gt; puertos.mapNotNull { &quot;http://$anfitrion:$it/&quot;.toHttpUrlOrNull() } }</span>
+        }
+
+        //IPv4 privadas de las interfaces encendidas (wlan, punto de acceso, la del emulador); sin la de loopback
+<span class="pc" id="L58">        fun ipv4Locales(): List&lt;String&gt; = runCatching {</span>
+<span class="pc bpc" id="L59" title="2 of 4 branches missed.">            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()</span>
+<span class="pc bpc" id="L60" title="1 of 6 branches missed.">                .filter { runCatching { it.isUp &amp;&amp; !it.isLoopback }.getOrDefault(false) }</span>
+<span class="fc" id="L61">                .flatMap { it.inetAddresses.toList() }</span>
+<span class="fc" id="L62">                .filterIsInstance&lt;Inet4Address&gt;()</span>
+<span class="fc" id="L63">                .filter { it.isSiteLocalAddress }</span>
+<span class="fc" id="L64">                .mapNotNull { it.hostAddress }</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        }.getOrDefault(emptyList())</span>
+
+        //true solo si en esa dirección contesta el gateway de Código Urbano
+<span class="fc" id="L68">        suspend fun esGatewayCodigoUrbano(url: HttpUrl, cliente: OkHttpClient = clienteDescubrimiento): Boolean =</span>
+<span class="fc" id="L69">            withContext(Dispatchers.IO) {</span>
+<span class="fc" id="L70">                runCatching {</span>
+<span class="fc" id="L71">                    val pedido = Request.Builder().url(url.resolve(RUTA_DESCUBRIMIENTO)!!).build()</span>
+<span class="pc bpc" id="L72" title="2 of 10 branches missed.">                    cliente.newCall(pedido).execute().use { it.isSuccessful &amp;&amp; it.body?.string()?.contains(NOMBRE_GATEWAY) == true }</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                }.getOrDefault(false)</span>
+<span class="fc" id="L74">            }</span>
+
+        //tiempos cortos: en una red local quien no contesta en medio segundo no es el gateway
+<span class="fc" id="L77">        private val clienteDescubrimiento by lazy {</span>
+<span class="fc" id="L78">            OkHttpClient.Builder().connectTimeout(500, TimeUnit.MILLISECONDS).readTimeout(1500, TimeUnit.MILLISECONDS).build()</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

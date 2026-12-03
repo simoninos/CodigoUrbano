@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminEditarUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.admin</a> &gt; <span class="el_source">AdminEditarUiState.kt</span></div><h1>AdminEditarUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.admin
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.TipoPuntoInteres
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import java.util.UUID
+
+//P10 · Crear o editar punto (ADM-02 a ADM-08)
+<span class="fc" id="L9">data class AdminEditarUiState(</span>
+    //el id se crea al abrir el formulario
+<span class="fc" id="L11">    val id: String = UUID.randomUUID().toString(),</span>
+    //true cuando se abrió un punto que ya existe (la ruta trae su id)
+<span class="pc" id="L13">    val esEdicion: Boolean = false,</span>
+<span class="fc" id="L14">    val nombre: String = &quot;&quot;,</span>
+    //null hasta que se elige uno del menú
+<span class="fc" id="L16">    val tipo: TipoPuntoInteres? = null,</span>
+<span class="fc" id="L17">    val descripcion: String = &quot;&quot;,</span>
+    //las coordenadas se escriben como texto y pasan a Double al guardar
+<span class="fc" id="L19">    val latitud: String = &quot;&quot;,</span>
+<span class="fc" id="L20">    val longitud: String = &quot;&quot;,</span>
+<span class="fc" id="L21">    val altitud: String = &quot;&quot;,</span>
+<span class="fc" id="L22">    val descubreMas: String = &quot;&quot;,</span>
+    //dirección de la foto elegida (content://...), null si no hay
+<span class="fc" id="L24">    val imagenUri: String? = null,</span>
+    //null significa sin video asociado
+<span class="fc" id="L26">    val capsulaId: String? = null,</span>
+    //ADM-07: las cápsulas del menú: PUBLICADAS y libres, de cualquier creador, más la que ya tiene el punto
+<span class="fc" id="L28">    val capsulas: List&lt;Capsula&gt; = emptyList(),</span>
+    //ADM-08: null en un punto nuevo; el QR se genera solo al guardarlo
+<span class="fc" id="L30">    val codigoQr: String? = null,</span>
+<span class="fc" id="L31">    val activo: Boolean = false,</span>
+    //EXC-06: el servidor no responde; el botón se atenúa y al tocarlo explica por qué no se guarda
+<span class="fc" id="L33">    val sinConexion: Boolean = false,</span>
+    //un error por cada campo que tiene regla en Validaciones
+<span class="fc" id="L35">    val errorNombre: String? = null,</span>
+<span class="fc" id="L36">    val errorTipo: String? = null,</span>
+<span class="pc" id="L37">    val errorDescripcion: String? = null,</span>
+<span class="fc" id="L38">    val errorLatitud: String? = null,</span>
+<span class="fc" id="L39">    val errorLongitud: String? = null,</span>
+<span class="fc" id="L40">    val errorAltitud: String? = null,</span>
+<span class="pc" id="L41">    val errorDescubreMas: String? = null,</span>
+    //v3: la imagen es obligatoria (ADM-02)
+<span class="fc" id="L43">    val errorImagen: String? = null,</span>
+    //ADM-03: sin latitud ni longitud se pide elegir la ubicación
+<span class="fc" id="L45">    val errorUbicacion: String? = null,</span>
+    //P19 abierto, centrado aquí; null = cerrado
+<span class="pc" id="L47">    val selectorUbicacion: Ubicacion? = null,</span>
+    //resultado de &quot;Descargar QR (PNG)&quot;
+<span class="pc" id="L49">    val avisoQr: String? = null,</span>
+<span class="pc" id="L50">    val mensajeError: String? = null,</span>
+    //avisos bajo la imagen y bajo &quot;Usar mi ubicación&quot; (permiso negado o GPS sin respuesta)
+<span class="pc" id="L52">    val avisoImagen: String? = null,</span>
+<span class="pc" id="L53">    val avisoUbicacion: String? = null,</span>
+<span class="pc" id="L54">    val buscandoUbicacion: Boolean = false,</span>
+<span class="fc" id="L55">    val guardando: Boolean = false,</span>
+<span class="fc" id="L56">    val guardado: Boolean = false,</span>
+    //RN-18: cambia en cada toque con errores, para llevar el foco al primero
+<span class="fc" id="L58">    val intentoEnvio: Int = 0,</span>
+<span class="fc" id="L59">    val campoConError: CampoPunto? = null</span>
+<span class="fc" id="L60">) {</span>
+    //cuántos campos marcados hay después de tocar el botón: &quot;Revisa los N campos marcados&quot;
+    val camposConError: Int
+<span class="nc" id="L63">        get() = listOf(errorNombre, errorTipo, errorDescripcion, errorImagen, errorUbicacion, errorLatitud,</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">            errorLongitud, errorAltitud, errorDescubreMas).count { it != null }</span>
+
+    //RN-14: solo se puede encender &quot;Activo&quot; con una cápsula elegida
+    val puedeActivar: Boolean
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        get() = capsulaId != null</span>
+
+    //obligatorios: nombre, tipo, imagen y las 3 coordenadas. Lo opcional, si se llena, también tiene que estar bien.
+    //Ya no deshabilita el botón: solo decide si se ve atenuado (RN-18)
+    val puedeGuardar: Boolean
+<span class="nc bnc" id="L73" title="All 8 branches missed.">        get() = nombre.isNotBlank() &amp;&amp; tipo != null &amp;&amp; imagenUri != null &amp;&amp;</span>
+<span class="nc bnc" id="L74" title="All 12 branches missed.">                latitud.isNotBlank() &amp;&amp; longitud.isNotBlank() &amp;&amp; altitud.isNotBlank() &amp;&amp;</span>
+<span class="nc bnc" id="L75" title="All 6 branches missed.">                errorNombre == null &amp;&amp; errorTipo == null &amp;&amp; errorDescripcion == null &amp;&amp;</span>
+<span class="nc bnc" id="L76" title="All 6 branches missed.">                errorLatitud == null &amp;&amp; errorLongitud == null &amp;&amp; errorAltitud == null &amp;&amp;</span>
+<span class="nc bnc" id="L77" title="All 4 branches missed.">                errorDescubreMas == null &amp;&amp; !guardando</span>
+}
+
+//en el orden en que aparecen en la pantalla
+<span class="fc" id="L81">enum class CampoPunto { NOMBRE, TIPO, DESCRIPCION, IMAGEN, LATITUD, LONGITUD, ALTITUD, DESCUBRE_MAS }</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

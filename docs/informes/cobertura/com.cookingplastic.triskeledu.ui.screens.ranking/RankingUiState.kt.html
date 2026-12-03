@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RankingUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.ranking</a> &gt; <span class="el_source">RankingUiState.kt</span></div><h1>RankingUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.ranking
+
+//LUG-06: los dos periodos del ranking
+<span class="pc" id="L4">enum class PeriodoRanking(val etiqueta: String) {</span>
+<span class="fc" id="L5">    ESTE_MES(&quot;Este mes&quot;),</span>
+<span class="fc" id="L6">    SIEMPRE(&quot;Siempre&quot;)</span>
+}
+
+//Una fila de P20: con empates, dos usuarios comparten la posición
+<span class="fc" id="L10">data class FilaRanking(</span>
+<span class="fc" id="L11">    val posicion: Int,</span>
+<span class="fc" id="L12">    val usuarioId: String,</span>
+<span class="fc" id="L13">    val username: String,</span>
+<span class="fc" id="L14">    val puntos: Int,</span>
+<span class="fc" id="L15">    val esActual: Boolean</span>
+)
+
+//P20 · Ranking (LUG-06)
+<span class="fc" id="L19">data class RankingUiState(</span>
+<span class="fc" id="L20">    val periodo: PeriodoRanking = PeriodoRanking.ESTE_MES,</span>
+    //los primeros del periodo
+<span class="pc" id="L22">    val primeros: List&lt;FilaRanking&gt; = emptyList(),</span>
+    //el usuario conectado cuando no está entre los primeros: se muestra al final, después de &quot;···&quot;
+<span class="fc" id="L24">    val filaActual: FilaRanking? = null,</span>
+<span class="fc" id="L25">    val cargando: Boolean = true</span>
+<span class="fc" id="L26">)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

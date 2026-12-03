@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WikipediaRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.externo</a> &gt; <span class="el_source">WikipediaRepository.kt</span></div><h1>WikipediaRepository.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.externo
+
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+// Lo que muestra el Detalle bajo &quot;Desde Wikipedia&quot;
+<span class="fc" id="L9">data class ResumenLugar(</span>
+<span class="pc" id="L10">    val titulo: String,</span>
+<span class="pc" id="L11">    val extracto: String,</span>
+<span class="pc" id="L12">    val imagenUrl: String?</span>
+)
+
+interface WikipediaRepository {
+    // null si el enlace no es de Wikipedia o el artículo no tiene resumen. Lanza excepción si falla la red
+    suspend fun resumen(enlace: String): ResumenLugar?
+}
+
+// Para pantallas y pruebas que no necesitan Wikipedia
+object SinWikipedia : WikipediaRepository {
+<span class="fc" id="L22">    override suspend fun resumen(enlace: String): ResumenLugar? = null</span>
+}
+
+// Convierte el enlace &quot;Descubre más&quot; en la URL del resumen. Sin Android: se prueba con JUnit
+object EnlaceWikipedia {
+
+<span class="fc" id="L28">    private val articulo = Regex(&quot;&quot;&quot;^https?://([a-z]{2,3}(?:\.m)?)\.wikipedia\.org/wiki/([^?#]+)&quot;&quot;&quot;)</span>
+
+    // &quot;https://es.wikipedia.org/wiki/Palacio_de_La_Moneda&quot;
+    //   -&gt; &quot;https://es.wikipedia.org/api/rest_v1/page/summary/Palacio_de_La_Moneda&quot;
+    fun urlResumen(enlace: String?): String? {
+<span class="fc bfc" id="L33" title="All 6 branches covered.">        val coincidencia = articulo.find(enlace?.trim().orEmpty()) ?: return null</span>
+<span class="fc" id="L34">        val idioma = coincidencia.groupValues[1].removeSuffix(&quot;.m&quot;)</span>
+<span class="fc" id="L35">        val titulo = coincidencia.groupValues[2].trimEnd('/')</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (titulo.isBlank()) return null</span>
+<span class="fc" id="L37">        return &quot;https://$idioma.wikipedia.org/api/rest_v1/page/summary/$titulo&quot;</span>
+    }
+}
+
+<span class="fc" id="L41">class RetrofitWikipediaRepository(private val api: WikipediaApi) : WikipediaRepository {</span>
+
+<span class="fc" id="L43">    override suspend fun resumen(enlace: String): ResumenLugar? {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        val url = EnlaceWikipedia.urlResumen(enlace) ?: return null</span>
+<span class="fc" id="L45">        val dto = api.resumen(url)</span>
+        // &quot;disambiguation&quot; es una página de desambiguación: no sirve como resumen del lugar
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (dto.tipo == &quot;disambiguation&quot;) return null</span>
+<span class="pc bpc" id="L48" title="2 of 4 branches missed.">        val extracto = dto.extracto?.trim().orEmpty()</span>
+<span class="fc bfc" id="L49" title="All 4 branches covered.">        if (extracto.isEmpty()) return null</span>
+<span class="pc bpc" id="L50" title="2 of 4 branches missed.">        return ResumenLugar(titulo = dto.titulo.orEmpty(), extracto = extracto, imagenUrl = dto.miniatura?.url)</span>
+    }
+
+    companion object {
+        // EXC-06: si Wikipedia no responde en 10 s, se corta y el Detalle sigue sin el resumen
+        fun crear(): RetrofitWikipediaRepository {
+            val cliente = OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                // Wikipedia pide identificar la app en el User-Agent
+                .addInterceptor { cadena -&gt;
+                    cadena.proceed(
+                        cadena.request().newBuilder()
+                            .header(&quot;User-Agent&quot;, &quot;AprendoIA-Triskeledu/1.0 (proyecto academico Android)&quot;)
+                            .build()
+                    )
+                }
+                .build()
+            val api = Retrofit.Builder()
+                // obligatoria para Retrofit aunque cada llamada use su URL completa
+                .baseUrl(&quot;https://es.wikipedia.org/&quot;)
+                .client(cliente)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(WikipediaApi::class.java)
+            return RetrofitWikipediaRepository(api)
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

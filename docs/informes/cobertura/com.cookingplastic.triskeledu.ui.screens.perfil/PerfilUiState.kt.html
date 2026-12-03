@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PerfilUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.perfil</a> &gt; <span class="el_source">PerfilUiState.kt</span></div><h1>PerfilUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.perfil
+
+import com.cookingplastic.triskeledu.data.model.NivelUsuario
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+
+//Campos de P15 en el orden de la pantalla (RN-18)
+<span class="fc" id="L7">enum class CampoPerfil { USERNAME, CLAVE_ACTUAL, CLAVE_NUEVA, REPETIR }</span>
+
+//P15 · Mi perfil (PER-02)
+<span class="fc" id="L10">data class PerfilUiState(</span>
+    //lo guardado, para saber si cambió algo
+<span class="pc" id="L12">    val usernameGuardado: String = &quot;&quot;,</span>
+<span class="pc" id="L13">    val correo: String = &quot;&quot;,</span>
+<span class="pc" id="L14">    val rol: RolUsuario = RolUsuario.CLIENTE,</span>
+<span class="pc" id="L15">    val creadoEn: Long = 0,</span>
+    //el administrador no tiene nivel (LVL-05)
+<span class="fc" id="L17">    val nivel: NivelUsuario? = null,</span>
+<span class="fc" id="L18">    val username: String = &quot;&quot;,</span>
+<span class="fc" id="L19">    val claveActual: String = &quot;&quot;,</span>
+<span class="fc" id="L20">    val claveNueva: String = &quot;&quot;,</span>
+<span class="fc" id="L21">    val repetirClave: String = &quot;&quot;,</span>
+<span class="fc" id="L22">    val errorUsername: String? = null,</span>
+<span class="fc" id="L23">    val errorClaveActual: String? = null,</span>
+<span class="fc" id="L24">    val errorClaveNueva: String? = null,</span>
+<span class="fc" id="L25">    val errorRepetir: String? = null,</span>
+<span class="fc" id="L26">    val intentoEnvio: Int = 0,</span>
+<span class="fc" id="L27">    val campoConError: CampoPerfil? = null,</span>
+<span class="fc" id="L28">    val guardando: Boolean = false,</span>
+    //&quot;Cambios guardados&quot; o un error general
+<span class="fc" id="L30">    val mensaje: String? = null,</span>
+<span class="pc" id="L31">    val cargando: Boolean = true</span>
+<span class="fc" id="L32">) {</span>
+    val cambiaUsername: Boolean
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        get() = username.trim() != usernameGuardado</span>
+
+    //basta con escribir en uno de los tres para que se quiera cambiar la contraseña
+    val cambiaClave: Boolean
+<span class="pc bpc" id="L38" title="2 of 12 branches missed.">        get() = claveActual.isNotEmpty() || claveNueva.isNotEmpty() || repetirClave.isNotEmpty()</span>
+
+    val hayCambios: Boolean
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        get() = cambiaUsername || cambiaClave</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

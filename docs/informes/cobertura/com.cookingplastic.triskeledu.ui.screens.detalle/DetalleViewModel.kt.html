@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DetalleViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.detalle</a> &gt; <span class="el_source">DetalleViewModel.kt</span></div><h1>DetalleViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.detalle
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosCompartidos
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.location.UbicacionRepository
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.remoto.mensajeParaUsuario
+import com.cookingplastic.triskeledu.data.sincronizacion.ComentarioRechazado
+import com.cookingplastic.triskeledu.data.model.EstadoPunto
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.model.puntosTotales
+import com.cookingplastic.triskeledu.data.red.AndroidRedRepository
+import com.cookingplastic.triskeledu.data.red.RedRepository
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.ComentarioRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.navigation.Rutas
+import com.cookingplastic.triskeledu.domain.rules.EnlaceVideo
+import com.cookingplastic.triskeledu.domain.rules.ValidacionComentario
+import com.cookingplastic.triskeledu.data.externo.SinWikipedia
+import com.cookingplastic.triskeledu.data.externo.WikipediaRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+// ViewModel de la pantalla 4 (Detalle del punto).
+// El id del punto llega en la ruta &quot;detalle/{puntoId}&quot; y se lee desde SavedStateHandle.
+// El estado del punto y su avance salen del progreso del usuario conectado en ese punto.
+// Los comentarios del lugar se leen y se guardan con ComentarioRepository.
+@OptIn(ExperimentalCoroutinesApi::class)
+<span class="fc" id="L58">class DetalleViewModel(</span>
+    savedStateHandle: SavedStateHandle,
+<span class="fc" id="L60">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+<span class="fc" id="L61">    private val ubicacionRepository: UbicacionRepository,</span>
+<span class="fc" id="L62">    private val redRepository: RedRepository,</span>
+    usuarioRepository: UsuarioRepository,
+    progresoRepository: ProgresoRepository,
+<span class="fc" id="L65">    private val comentarioRepository: ComentarioRepository,</span>
+    capsulaRepository: CapsulaRepository,
+<span class="fc" id="L67">    private val wikipediaRepository: WikipediaRepository = SinWikipedia</span>
+<span class="fc" id="L68">) : ViewModel() {</span>
+
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">    private val puntoId: String = savedStateHandle.get&lt;String&gt;(Rutas.ARG_PUNTO_ID).orEmpty()</span>
+
+<span class="fc" id="L72">    private val _estado = MutableStateFlow(DetalleUiState())</span>
+<span class="fc" id="L73">    val estado: StateFlow&lt;DetalleUiState&gt; = _estado.asStateFlow()</span>
+
+    // Distancia en vivo; sin permiso o sin GPS se sigue sin distancia (RNF-11)
+<span class="fc" id="L76">    private val ubicacion: Flow&lt;Ubicacion?&gt; = ubicacionRepository.ubicaciones()</span>
+<span class="fc" id="L77">        .map&lt;Ubicacion, Ubicacion?&gt; { it }</span>
+<span class="fc" id="L78">        .onStart { emit(ubicacionRepository.ultimaUbicacion()) }</span>
+<span class="pc" id="L79">        .catch { emit(null) }</span>
+
+    // Fila de progreso del usuario en este punto; null = aún no lo escanea (bloqueado).
+    // Al cambiar de usuario, flatMapLatest pasa a escuchar la fila del nuevo.
+    // D-21: el punto junto con su cápsula. combine acepta hasta cinco fuentes por separado,
+    // por eso el punto y las cápsulas se juntan aquí antes de entrar al combine principal.
+    private val puntoConCapsula: Flow&lt;Pair&lt;PuntoInteres?, Capsula?&gt;&gt; =
+<span class="fc" id="L86">        combine(puntoInteresRepository.obtenerPorId(puntoId), capsulaRepository.capsulas()) { punto, capsulas -&gt;</span>
+<span class="pc bpc" id="L87" title="2 of 6 branches missed.">            punto to capsulas.find { it.id == punto?.capsulaId }</span>
+        }
+
+<span class="fc" id="L90">    private val usuario: Flow&lt;Usuario?&gt; = usuarioRepository.usuarioActual()</span>
+
+<span class="fc" id="L92">    private val progreso: Flow&lt;ProgresoPunto?&gt; = usuario.flatMapLatest { conectado -&gt;</span>
+<span class="fc" id="L93">        if (conectado == null) flowOf(null) else progresoRepository.progresoDePunto(conectado.id, puntoId)</span>
+    }
+
+<span class="fc" id="L96">    init {</span>
+<span class="fc" id="L97">        viewModelScope.launch {</span>
+<span class="fc" id="L98">            combine(</span>
+<span class="fc" id="L99">                puntoConCapsula,</span>
+<span class="fc" id="L100">                ubicacion,</span>
+<span class="fc" id="L101">                usuario,</span>
+<span class="fc" id="L102">                progreso,</span>
+<span class="fc" id="L103">                comentarioRepository.comentariosDe(puntoId)</span>
+<span class="fc" id="L104">            ) { (punto, capsula), ubicacionActual, usuarioActual, fila, comentarios -&gt;</span>
+<span class="fc" id="L105">                _estado.update {</span>
+<span class="fc" id="L106">                    it.copy(</span>
+<span class="fc" id="L107">                        punto = punto,</span>
+<span class="fc" id="L108">                        capsula = capsula,</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                        usuarioId = usuarioActual?.id,</span>
+<span class="fc" id="L110">                        comentarios = comentarios,</span>
+<span class="fc" id="L111">                        estadoPunto = EstadoPunto.desde(fila),</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                        puntosLugar = fila?.puntosTotales() ?: 0,</span>
+<span class="pc bpc" id="L113" title="2 of 6 branches missed.">                        capsulaVista = fila?.capsulaVistaEn != null,</span>
+<span class="pc bpc" id="L114" title="2 of 6 branches missed.">                        selfieTomada = fila?.selfieEn != null,</span>
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">                        distanciaMetros = if (punto != null &amp;&amp; ubicacionActual != null) {</span>
+<span class="fc" id="L116">                            ubicacionRepository.distanciaMetros(ubicacionActual, punto.ubicacion)</span>
+                        } else {
+<span class="nc" id="L118">                            it.distanciaMetros</span>
+                        },
+<span class="fc" id="L120">                        cargando = false,</span>
+                        // D-01
+<span class="pc bpc" id="L122" title="2 of 4 branches missed.">                        noEncontrado = punto == null</span>
+<span class="fc" id="L123">                    )</span>
+                }
+<span class="fc" id="L125">            }</span>
+<span class="pc" id="L126">                .catch { _estado.update { it.copy(cargando = false, mensaje = &quot;No se pudo cargar el lugar&quot;) } }</span>
+<span class="fc" id="L127">                .collect { }</span>
+<span class="nc" id="L128">        }</span>
+        // API externa: se pide el resumen una vez por enlace; si el admin cambia el enlace, se pide de nuevo
+<span class="fc" id="L130">        viewModelScope.launch {</span>
+<span class="fc" id="L131">            puntoInteresRepository.obtenerPorId(puntoId)</span>
+<span class="fc" id="L132">                .map { it?.descubreMasUrl }</span>
+<span class="fc" id="L133">                .distinctUntilChanged()</span>
+<span class="pc" id="L134">                .catch { }</span>
+<span class="fc" id="L135">                .collectLatest { enlace -&gt; cargarWikipedia(enlace) }</span>
+<span class="nc" id="L136">        }</span>
+<span class="fc" id="L137">    }</span>
+
+    // El Detalle funciona igual sin el resumen: un fallo solo deja el aviso, nunca bloquea la pantalla (RNF-11)
+<span class="fc" id="L140">    private suspend fun cargarWikipedia(enlace: String?) {</span>
+<span class="pc bpc" id="L141" title="3 of 6 branches missed.">        if (enlace.isNullOrBlank()) {</span>
+<span class="nc" id="L142">            _estado.update { it.copy(wikipedia = null, cargandoWikipedia = false, wikipediaNoDisponible = false) }</span>
+<span class="nc" id="L143">            return</span>
+        }
+<span class="fc" id="L145">        _estado.update { it.copy(cargandoWikipedia = true, wikipediaNoDisponible = false) }</span>
+<span class="fc" id="L146">        try {</span>
+<span class="fc" id="L147">            val resumen = wikipediaRepository.resumen(enlace)</span>
+<span class="fc" id="L148">            _estado.update { it.copy(wikipedia = resumen, cargandoWikipedia = false) }</span>
+<span class="nc" id="L149">        } catch (e: CancellationException) {</span>
+<span class="nc" id="L150">            throw e</span>
+<span class="fc" id="L151">        } catch (e: Exception) {</span>
+<span class="fc" id="L152">            _estado.update { it.copy(wikipedia = null, cargandoWikipedia = false, wikipediaNoDisponible = true) }</span>
+        }
+<span class="fc" id="L154">    }</span>
+
+    fun onEvent(evento: DetalleUiEvent) {
+<span class="fc" id="L157">        when (evento) {</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">            DetalleUiEvent.OnVerVideo -&gt; verVideo()</span>
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">            DetalleUiEvent.OnTomarSelfie -&gt; tomarSelfie()</span>
+<span class="pc bpc" id="L160" title="1 of 2 branches missed.">            DetalleUiEvent.OnSelfieAbierta -&gt; _estado.update { it.copy(abrirSelfie = false) }</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">            DetalleUiEvent.OnComentar -&gt; alternarFormularioComentario()</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">            is DetalleUiEvent.OnTextoComentarioChange -&gt; _estado.update {</span>
+                // D-17: se valida en cada cambio, así el error aparece y desaparece mientras se escribe
+<span class="nc" id="L164">                it.copy(textoComentario = evento.texto, errorComentario = ValidacionComentario.validar(evento.texto))</span>
+            }
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">            DetalleUiEvent.OnPublicarComentario -&gt; publicarComentario()</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">            DetalleUiEvent.OnCerrarSinConexion -&gt; _estado.update { it.copy(mostrarSinConexion = false) }</span>
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">            DetalleUiEvent.OnCapsulaAbierta -&gt; _estado.update { it.copy(capsulaPorAbrir = null) }</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">            DetalleUiEvent.OnMensajeMostrado -&gt; _estado.update { it.copy(mensaje = null) }</span>
+<span class="nc" id="L170">            DetalleUiEvent.OnEnlaceNoDisponible -&gt; _estado.update { it.copy(mensaje = &quot;No se pudo abrir el enlace&quot;) }</span>
+        }
+<span class="fc" id="L172">    }</span>
+
+    private fun verVideo() {
+<span class="fc" id="L175">        val actual = _estado.value</span>
+        // RN-07: la cápsula se desbloquea al escanear el QR del punto
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        if (!actual.desbloqueado) {</span>
+<span class="fc" id="L178">            _estado.update { it.copy(mensaje = &quot;Escanea el QR del lugar para desbloquear esta actividad&quot;) }</span>
+<span class="fc" id="L179">            return</span>
+        }
+<span class="fc" id="L181">        val capsula = actual.capsula</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">        if (capsula == null) {</span>
+<span class="nc" id="L183">            _estado.update { it.copy(mensaje = &quot;Este lugar todavía no tiene cápsula&quot;) }</span>
+<span class="nc" id="L184">            return</span>
+        }
+        // ACT-02: solo el video de Drive necesita internet; el clip incluido y la cápsula sin enlace no (RN-35, RN-36)
+<span class="fc" id="L187">        val enlace = capsula.urlStream</span>
+<span class="pc bpc" id="L188" title="1 of 6 branches missed.">        if (enlace != null &amp;&amp; EnlaceVideo.necesitaInternet(enlace) &amp;&amp; !redRepository.hayConexion()) {</span>
+<span class="fc" id="L189">            _estado.update { it.copy(mostrarSinConexion = true) }</span>
+<span class="fc" id="L190">            return</span>
+        }
+<span class="fc" id="L192">        _estado.update { it.copy(capsulaPorAbrir = capsula.id) }</span>
+<span class="fc" id="L193">    }</span>
+
+    // D-11 y D-16: comentar requiere el punto desbloqueado; si lo está, el formulario se abre o se cierra
+    private fun alternarFormularioComentario() {
+<span class="nc bnc" id="L197" title="All 2 branches missed.">        if (!_estado.value.desbloqueado) {</span>
+<span class="nc" id="L198">            _estado.update { it.copy(mensaje = &quot;Escanea el QR del lugar para desbloquear esta actividad&quot;) }</span>
+<span class="nc" id="L199">            return</span>
+        }
+<span class="nc bnc" id="L201" title="All 2 branches missed.">        _estado.update { it.copy(formularioComentarioAbierto = !it.formularioComentarioAbierto) }</span>
+<span class="nc" id="L202">    }</span>
+
+    // D-18 y D-19: se valida de nuevo antes de guardar; al terminar se limpia y se cierra el formulario
+    private fun publicarComentario() {
+<span class="nc" id="L206">        val actual = _estado.value</span>
+<span class="nc" id="L207">        val error = ValidacionComentario.validar(actual.textoComentario)</span>
+<span class="nc bnc" id="L208" title="All 2 branches missed.">        if (error != null) {</span>
+<span class="nc" id="L209">            _estado.update { it.copy(errorComentario = error, intentoComentario = it.intentoComentario + 1) }</span>
+<span class="nc" id="L210">            return</span>
+        }
+<span class="nc" id="L212">        val usuarioId = actual.usuarioId</span>
+<span class="nc bnc" id="L213" title="All 6 branches missed.">        if (usuarioId == null || !actual.desbloqueado || actual.guardandoComentario) return</span>
+
+<span class="nc" id="L215">        _estado.update { it.copy(guardandoComentario = true) }</span>
+<span class="nc" id="L216">        viewModelScope.launch {</span>
+<span class="nc" id="L217">            try {</span>
+<span class="nc" id="L218">                comentarioRepository.agregar(</span>
+<span class="nc" id="L219">                    Comentario(usuarioId = usuarioId, puntoId = puntoId, texto = actual.textoComentario.trim())</span>
+                )
+<span class="nc" id="L221">                _estado.update {</span>
+<span class="nc" id="L222">                    it.copy(</span>
+<span class="nc" id="L223">                        textoComentario = &quot;&quot;,</span>
+<span class="nc" id="L224">                        errorComentario = null,</span>
+<span class="nc" id="L225">                        formularioComentarioAbierto = false,</span>
+<span class="nc" id="L226">                        guardandoComentario = false,</span>
+<span class="nc" id="L227">                        mensaje = &quot;Comentario publicado&quot;</span>
+<span class="nc" id="L228">                    )</span>
+                }
+<span class="nc" id="L230">            } catch (e: Exception) {</span>
+                // El texto se mantiene para que el usuario pueda intentarlo de nuevo. Sin conexión no se publica
+<span class="nc" id="L232">                val mensaje = when (e) {</span>
+<span class="nc bnc" id="L233" title="All 2 branches missed.">                    is ComentarioRechazado -&gt; e.message</span>
+<span class="nc" id="L234">                    else -&gt; e.mensajeParaUsuario(&quot;No se pudo publicar el comentario&quot;)</span>
+                }
+<span class="nc" id="L236">                _estado.update { it.copy(guardandoComentario = false, mensaje = mensaje) }</span>
+            }
+<span class="nc" id="L238">        }</span>
+<span class="nc" id="L239">    }</span>
+
+    // D-11 y ACT-03: la selfie se desbloquea al escanear el QR del punto (RN-07) y suma una sola vez
+    private fun tomarSelfie() {
+<span class="nc" id="L243">        val actual = _estado.value</span>
+<span class="nc" id="L244">        when {</span>
+<span class="nc bnc" id="L245" title="All 2 branches missed.">            !actual.desbloqueado -&gt; _estado.update { it.copy(mensaje = &quot;Escanea el QR del lugar para desbloquear esta actividad&quot;) }</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">            actual.selfieTomada -&gt; _estado.update { it.copy(mensaje = &quot;Ya subiste tu selfie en este lugar&quot;) }</span>
+<span class="nc" id="L247">            else -&gt; _estado.update { it.copy(abrirSelfie = true) }</span>
+        }
+<span class="nc" id="L249">    }</span>
+
+    companion object {
+<span class="pc" id="L252">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L253">            initializer {</span>
+<span class="nc" id="L254">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L255">                DetalleViewModel(</span>
+<span class="nc" id="L256">                    savedStateHandle = createSavedStateHandle(),</span>
+<span class="nc" id="L257">                    puntoInteresRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L258">                    ubicacionRepository = RepositoriosCompartidos.ubicacion(app),</span>
+<span class="nc" id="L259">                    redRepository = AndroidRedRepository(app),</span>
+<span class="nc" id="L260">                    usuarioRepository = app.container.usuarioRepository,</span>
+<span class="nc" id="L261">                    progresoRepository = RepositoriosProgreso.progreso(app),</span>
+<span class="nc" id="L262">                    comentarioRepository = RepositoriosProgreso.comentarios(app),</span>
+<span class="nc" id="L263">                    capsulaRepository = app.container.capsulaRepository,</span>
+<span class="nc" id="L264">                    wikipediaRepository = app.container.wikipediaRepository</span>
+<span class="nc" id="L265">                )</span>
+            }
+<span class="fc" id="L267">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

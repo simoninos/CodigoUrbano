@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MapaViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.mapa</a> &gt; <span class="el_source">MapaViewModel.kt</span></div><h1>MapaViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.mapa
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosCompartidos
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.location.UbicacionRepository
+import com.cookingplastic.triskeledu.data.model.EstadoAdminPunto
+import com.cookingplastic.triskeledu.data.model.EstadoPunto
+import com.cookingplastic.triskeledu.data.model.Preferencias
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.model.puntosTotales
+import com.cookingplastic.triskeledu.data.notificaciones.GeneradorNotificaciones
+import com.cookingplastic.triskeledu.data.notificaciones.ReglaAvisos
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.data.repository.NotificacionRepository
+import com.cookingplastic.triskeledu.domain.repository.PreferenciasRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.navigation.PedidoMapa
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.domain.rules.ReglaMapa
+import com.cookingplastic.triskeledu.domain.rules.ReglaNivel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+// Acercamiento con que se abre el mapa en un lugar pedido desde Mis descubrimientos
+private const val ZOOM_LUGAR = 17.0
+
+// ViewModel de la pantalla 3 (Mapa).
+// Junta cuatro fuentes en un solo estado: puntos activos, ubicación, usuario conectado con su
+// progreso, y preferencias.
+@OptIn(ExperimentalCoroutinesApi::class)
+<span class="fc" id="L54">class MapaViewModel(</span>
+<span class="fc" id="L55">    private val puntoInteresRepository: PuntoInteresRepository,</span>
+<span class="fc" id="L56">    private val ubicacionRepository: UbicacionRepository,</span>
+<span class="fc" id="L57">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="fc" id="L58">    private val preferenciasRepository: PreferenciasRepository,</span>
+<span class="fc" id="L59">    private val progresoRepository: ProgresoRepository,</span>
+    // LUG-03: pedido de Mis descubrimientos para abrir el mapa en un lugar
+<span class="pc" id="L61">    private val pedidoMapa: PedidoMapa = PedidoMapa(),</span>
+    // CRE-07: las cápsulas dicen qué puntos inactivos están Sin cápsula
+<span class="fc" id="L63">    private val capsulaRepository: CapsulaRepository,</span>
+    // PER-03: el contador de no leídas de la campana
+<span class="fc" id="L65">    private val notificacionRepository: NotificacionRepository? = null,</span>
+    // RN-24: &quot;Lugar cercano&quot; con la app abierta
+<span class="fc" id="L67">    private val generadorNotificaciones: GeneradorNotificaciones? = null</span>
+<span class="fc" id="L68">) : ViewModel() {</span>
+
+    // Privado y mutable: solo el ViewModel escribe. Público y de solo lectura: la pantalla observa.
+<span class="fc" id="L71">    private val _estado = MutableStateFlow(MapaUiState())</span>
+<span class="fc" id="L72">    val estado: StateFlow&lt;MapaUiState&gt; = _estado.asStateFlow()</span>
+
+    // U-04: la ubicación se escucha solo con permiso. Cuando el permiso cambia,
+    // flatMapLatest deja el Flow anterior y empieza uno nuevo.
+<span class="fc" id="L76">    private val permisoConcedido = MutableStateFlow(false)</span>
+
+<span class="fc" id="L78">    private val ubicacion: Flow&lt;Ubicacion?&gt; = permisoConcedido.flatMapLatest { concedido -&gt;</span>
+<span class="fc" id="L79">        if (!concedido) {</span>
+<span class="fc" id="L80">            flowOf(null)</span>
+        } else {
+<span class="fc" id="L82">            ubicacionRepository.ubicaciones()</span>
+<span class="fc" id="L83">                .map&lt;Ubicacion, Ubicacion?&gt; { it }</span>
+<span class="fc" id="L84">                .onStart { emit(ubicacionRepository.ultimaUbicacion()) }</span>
+<span class="fc" id="L85">                .catch {</span>
+                    // U-06 y M-18: sin ubicación, el mapa sigue funcionando y avisa con un mensaje
+<span class="nc" id="L87">                    _estado.update { it.copy(mensajeError = &quot;No se pudo obtener tu ubicación. Revisa que el GPS esté activo&quot;) }</span>
+<span class="nc" id="L88">                    emit(null)</span>
+<span class="nc" id="L89">                }</span>
+<span class="fc" id="L90">        }</span>
+    }
+
+    // El progreso depende del usuario conectado: al cambiar de usuario, flatMapLatest deja de
+    // escuchar el progreso anterior y empieza con el del nuevo. Sin sesión no hay progreso.
+    private val usuarioConProgreso: Flow&lt;Pair&lt;Usuario?, List&lt;ProgresoPunto&gt;&gt;&gt; =
+<span class="fc" id="L96">        usuarioRepository.usuarioActual().flatMapLatest { usuario -&gt;</span>
+<span class="fc" id="L97">            if (usuario == null) {</span>
+<span class="nc" id="L98">                flowOf(null to emptyList())</span>
+            } else {
+<span class="fc" id="L100">                progresoRepository.progresoDe(usuario.id).map { filas -&gt; usuario to filas }</span>
+<span class="fc" id="L101">            }</span>
+        }
+
+    // Últimas preferencias recibidas; el botón de seguimiento guarda una copia con el valor cambiado
+    private var preferenciasActuales: Preferencias? = null
+
+<span class="fc" id="L107">    init {</span>
+        // LUG-03: el lugar pedido queda elegido (con su tarjeta) y la cámara parte ahí al abrir el mapa
+<span class="fc" id="L109">        viewModelScope.launch {</span>
+<span class="fc" id="L110">            pedidoMapa.puntoId.filterNotNull().collect { puntoId -&gt;</span>
+<span class="fc" id="L111">                val punto = puntoInteresRepository.obtenerPorId(puntoId).first()</span>
+<span class="pc bpc" id="L112" title="1 of 2 branches missed.">                if (punto != null) {</span>
+<span class="fc" id="L113">                    _estado.update {</span>
+<span class="fc" id="L114">                        it.copy(</span>
+<span class="fc" id="L115">                            seleccionadoId = punto.id,</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">                            camara = CamaraMapa(punto.ubicacion.latitud, punto.ubicacion.longitud, it.camara?.zoom ?: ZOOM_LUGAR)</span>
+<span class="fc" id="L117">                        )</span>
+                    }
+                }
+<span class="fc" id="L120">                pedidoMapa.atendido()</span>
+<span class="fc" id="L121">            }</span>
+<span class="nc" id="L122">        }</span>
+<span class="fc" id="L123">        viewModelScope.launch {</span>
+            // combine emite un estado nuevo cada vez que cualquiera de las cinco fuentes cambia
+<span class="fc" id="L125">            combine(</span>
+<span class="fc" id="L126">                puntoInteresRepository.obtenerTodos(),</span>
+<span class="fc" id="L127">                capsulaRepository.capsulas(),</span>
+<span class="fc" id="L128">                ubicacion,</span>
+<span class="fc" id="L129">                usuarioConProgreso,</span>
+<span class="fc" id="L130">                preferenciasRepository.preferencias()</span>
+<span class="fc" id="L131">            ) { puntos, capsulas, ubicacionActual, (usuario, progreso), preferencias -&gt;</span>
+<span class="fc" id="L132">                preferenciasActuales = preferencias</span>
+                // Para buscar rápido la fila de cada punto: puntoId -&gt; fila
+<span class="fc" id="L134">                val progresoPorPunto = progreso.associateBy { it.puntoId }</span>
+<span class="fc" id="L135">                val capsulaPorId = capsulas.associateBy { it.id }</span>
+<span class="fc" id="L136">                val puntosMapa = puntos.mapNotNull { punto -&gt;</span>
+                    // RN-27: un punto activo siempre tiene su cápsula publicada (RN-14); los demás se calculan
+<span class="fc bfc" id="L138" title="All 2 branches covered.">                    val estadoAdmin = if (punto.activo) EstadoAdminPunto.ACTIVO</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">                    else EstadoAdminPunto.desde(punto, punto.capsulaId?.let { capsulaPorId[it] })</span>
+                    // RN-15 y CRE-07: el cliente solo ve los Activos; el creador y el admin, también los Sin cápsula
+                    // ADM-11: el administrador también ve los Inactivos, salvo que los oculte en Configuración
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">                    if (!ReglaMapa.puntoVisible(estadoAdmin, usuario?.rol, preferencias.mostrarInactivos)) return@mapNotNull null</span>
+<span class="fc" id="L143">                    PuntoMapa(</span>
+<span class="fc" id="L144">                        punto = punto,</span>
+                        // M-04: el estado sale del progreso del usuario en ese punto
+<span class="fc" id="L146">                        estado = EstadoPunto.desde(progresoPorPunto[punto.id]),</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">                        distanciaMetros = ubicacionActual?.let {</span>
+<span class="fc" id="L148">                            ubicacionRepository.distanciaMetros(it, punto.ubicacion)</span>
+                        },
+<span class="fc" id="L150">                        estadoAdmin = estadoAdmin</span>
+<span class="fc" id="L151">                    )</span>
+                }
+                // RN-24: avisa los puntos activos sin escanear a 200 m o menos (el generador cuida una vez al día)
+<span class="pc bpc" id="L154" title="1 of 4 branches missed.">                if (usuario != null &amp;&amp; usuario.rol != RolUsuario.ADMINISTRADOR) revisarCercania(usuario.id, puntosMapa)</span>
+<span class="fc" id="L155">                _estado.update {</span>
+<span class="fc" id="L156">                    it.copy(</span>
+<span class="fc" id="L157">                        puntos = puntosMapa,</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                        ubicacionUsuario = ubicacionActual ?: it.ubicacionUsuario,</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">                        nombreUsuario = usuario?.username ?: &quot;&quot;,</span>
+<span class="pc bpc" id="L160" title="1 of 2 branches missed.">                        rol = usuario?.rol,</span>
+                        // M-13: suma todo lo ganado, igual que Mis lugares (también en puntos ya desactivados, RN-15)
+<span class="fc bfc" id="L162" title="All 2 branches covered.">                        totalPuntos = progreso.sumOf { it.puntosTotales() },</span>
+                        // LVL-04 y LVL-05: el nivel sale de los puntos; el administrador no tiene
+<span class="pc bpc" id="L164" title="1 of 4 branches missed.">                        nivel = if (usuario == null || usuario.rol == RolUsuario.ADMINISTRADOR) null</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">                        else ReglaNivel.nivelDesde(progreso.sumOf { it.puntosTotales() }),</span>
+<span class="fc" id="L166">                        seguirUbicacion = preferencias.seguirUbicacion,</span>
+<span class="fc" id="L167">                        mostrarBloqueados = preferencias.mostrarBloqueados,</span>
+<span class="fc" id="L168">                        cargando = false</span>
+<span class="fc" id="L169">                    )</span>
+                }
+<span class="fc" id="L171">            }</span>
+<span class="fc" id="L172">                .catch {</span>
+<span class="nc" id="L173">                    _estado.update { it.copy(cargando = false, mensajeError = &quot;No se pudieron cargar los puntos&quot;) }</span>
+<span class="nc" id="L174">                }</span>
+<span class="fc" id="L175">                .collect { }</span>
+<span class="nc" id="L176">        }</span>
+        // PER-03: el contador de la campana
+<span class="fc" id="L178">        viewModelScope.launch {</span>
+<span class="fc" id="L179">            usuarioRepository.usuarioActual()</span>
+<span class="fc" id="L180">                .flatMapLatest { usuario -&gt;</span>
+<span class="fc" id="L181">                    val repositorio = notificacionRepository</span>
+<span class="fc" id="L182">                    if (usuario == null || repositorio == null) flowOf(0) else repositorio.sinLeer(usuario.id)</span>
+                }
+<span class="pc" id="L184">                .catch { emit(0) }</span>
+<span class="fc" id="L185">                .collect { cantidad -&gt; _estado.update { it.copy(notificacionesSinLeer = cantidad) } }</span>
+<span class="nc" id="L186">        }</span>
+        // ADM-10: la campana del administrador cuenta las solicitudes de creador pendientes
+<span class="fc" id="L188">        viewModelScope.launch {</span>
+<span class="fc" id="L189">            usuarioRepository.usuarioActual()</span>
+<span class="fc" id="L190">                .flatMapLatest { usuario -&gt;</span>
+<span class="fc" id="L191">                    if (usuario?.rol == RolUsuario.ADMINISTRADOR) usuarioRepository.solicitudesPendientes().map { it.size }</span>
+<span class="fc" id="L192">                    else flowOf(0)</span>
+                }
+<span class="pc" id="L194">                .catch { emit(0) }</span>
+<span class="fc" id="L195">                .collect { cantidad -&gt; _estado.update { it.copy(solicitudesPendientes = cantidad) } }</span>
+<span class="nc" id="L196">        }</span>
+<span class="fc" id="L197">    }</span>
+
+    // puntos ya revisados hoy en esta sesión: así no se consulta el historial en cada lectura del GPS
+<span class="fc" id="L200">    private val revisadosHoy = mutableSetOf&lt;String&gt;()</span>
+
+    private fun revisarCercania(usuarioId: String, puntos: List&lt;PuntoMapa&gt;) {
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        val generador = generadorNotificaciones ?: return</span>
+<span class="fc" id="L204">        val dia = java.time.LocalDate.now().toString()</span>
+<span class="pc bpc" id="L205" title="2 of 4 branches missed.">        puntos.filter { it.activo &amp;&amp; it.estado == EstadoPunto.BLOQUEADO }</span>
+<span class="fc bfc" id="L206" title="All 4 branches covered.">            .filter { (it.distanciaMetros ?: Double.MAX_VALUE) &lt;= ReglaAvisos.RADIO_CERCANO_METROS }</span>
+<span class="fc" id="L207">            .forEach { punto -&gt;</span>
+<span class="fc" id="L208">                val clave = &quot;$dia-$usuarioId-${punto.punto.id}&quot;</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">                if (revisadosHoy.add(clave)) {</span>
+<span class="fc" id="L210">                    viewModelScope.launch {</span>
+<span class="fc" id="L211">                        try {</span>
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">                            generador.lugarCercano(usuarioId, punto.punto, punto.distanciaMetros ?: return@launch)</span>
+<span class="nc" id="L213">                        } catch (e: Exception) {</span>
+<span class="nc" id="L214">                            revisadosHoy.remove(clave)</span>
+                        }
+<span class="fc" id="L216">                    }</span>
+                }
+<span class="fc" id="L218">            }</span>
+<span class="fc" id="L219">    }</span>
+
+    fun onEvent(evento: MapaUiEvent) {
+<span class="fc" id="L222">        when (evento) {</span>
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">            is MapaUiEvent.OnClickPunto -&gt; _estado.update { it.copy(seleccionadoId = evento.puntoId) }</span>
+<span class="pc bpc" id="L224" title="1 of 2 branches missed.">            MapaUiEvent.OnCerrarTarjeta -&gt; _estado.update { it.copy(seleccionadoId = null) }</span>
+<span class="pc bpc" id="L225" title="1 of 2 branches missed.">            MapaUiEvent.OnCentrar -&gt; {</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">                if (_estado.value.ubicacionUsuario == null) {</span>
+<span class="nc" id="L227">                    _estado.update { it.copy(mensajeError = &quot;Todavía no tenemos tu ubicación&quot;) }</span>
+                } else {
+<span class="nc" id="L229">                    _estado.update { it.copy(solicitudCentrar = it.solicitudCentrar + 1) }</span>
+                }
+            }
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">            MapaUiEvent.OnAlternarSeguimiento -&gt; alternarSeguimiento()</span>
+<span class="pc bpc" id="L233" title="1 of 2 branches missed.">            is MapaUiEvent.OnCamaraGuardada -&gt; _estado.update { it.copy(camara = evento.camara) }</span>
+<span class="pc bpc" id="L234" title="1 of 2 branches missed.">            MapaUiEvent.OnErrorMostrado -&gt; _estado.update { it.copy(mensajeError = null) }</span>
+            // U-05 y EXC-01: sin permiso, el aviso &quot;Activa la ubicación para encontrar lugares&quot; del mapa lo explica
+<span class="fc" id="L236">            is MapaUiEvent.OnPermisoUbicacion -&gt; permisoConcedido.value = evento.concedido</span>
+        }
+<span class="fc" id="L238">    }</span>
+
+    // M-20 y M-21: cambia la preferencia seguirUbicacion, la misma del interruptor de Configuración
+    private fun alternarSeguimiento() {
+<span class="nc bnc" id="L242" title="All 2 branches missed.">        val actuales = preferenciasActuales ?: return</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">        val seguir = !actuales.seguirUbicacion</span>
+<span class="nc" id="L244">        viewModelScope.launch {</span>
+<span class="nc" id="L245">            try {</span>
+                // El Flow de preferencias trae el cambio de vuelta y actualiza el estado
+<span class="nc" id="L247">                preferenciasRepository.guardar(actuales.copy(seguirUbicacion = seguir))</span>
+<span class="nc" id="L248">                _estado.update {</span>
+<span class="nc" id="L249">                    it.copy(</span>
+                        // M-22: al activarlo, el mapa vuelve al usuario de inmediato
+<span class="nc bnc" id="L251" title="All 4 branches missed.">                        solicitudCentrar = if (seguir &amp;&amp; it.ubicacionUsuario != null) it.solicitudCentrar + 1 else it.solicitudCentrar,</span>
+<span class="nc bnc" id="L252" title="All 2 branches missed.">                        mensajeError = if (seguir) &quot;Seguimiento activado&quot; else &quot;Seguimiento desactivado&quot;</span>
+<span class="nc" id="L253">                    )</span>
+                }
+<span class="nc" id="L255">            } catch (e: Exception) {</span>
+<span class="nc" id="L256">                _estado.update { it.copy(mensajeError = &quot;No se pudo cambiar el seguimiento&quot;) }</span>
+            }
+<span class="nc" id="L258">        }</span>
+<span class="nc" id="L259">    }</span>
+
+    companion object {
+<span class="pc" id="L262">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L263">            initializer {</span>
+<span class="nc" id="L264">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L265">                MapaViewModel(</span>
+<span class="nc" id="L266">                    puntoInteresRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L267">                    ubicacionRepository = RepositoriosCompartidos.ubicacion(app),</span>
+<span class="nc" id="L268">                    usuarioRepository = app.container.usuarioRepository,</span>
+<span class="nc" id="L269">                    preferenciasRepository = app.container.preferenciasRepository,</span>
+<span class="nc" id="L270">                    progresoRepository = RepositoriosProgreso.progreso(app),</span>
+<span class="nc" id="L271">                    pedidoMapa = app.container.pedidoMapa,</span>
+<span class="nc" id="L272">                    capsulaRepository = app.container.capsulaRepository,</span>
+<span class="nc" id="L273">                    notificacionRepository = app.container.notificacionRepository,</span>
+<span class="nc" id="L274">                    generadorNotificaciones = app.container.generadorNotificaciones</span>
+<span class="nc" id="L275">                )</span>
+            }
+<span class="fc" id="L277">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

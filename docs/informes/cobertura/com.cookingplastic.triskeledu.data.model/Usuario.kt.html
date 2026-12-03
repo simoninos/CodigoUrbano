@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Usuario.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.model</a> &gt; <span class="el_source">Usuario.kt</span></div><h1>Usuario.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.model
+
+import androidx.room.Index
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import java.util.UUID
+
+@Entity(tableName = &quot;usuarios&quot;, indices = [Index(value = [&quot;username&quot;], unique = true), Index(value= [&quot;correo&quot;], unique = true)])
+<span class="fc" id="L9">data class Usuario(</span>
+<span class="fc" id="L10">    @PrimaryKey</span>
+<span class="fc" id="L11">    val id: String = UUID.randomUUID().toString(),</span>
+<span class="fc" id="L12">    val username: String,</span>
+<span class="fc" id="L13">    val correo: String,</span>
+        //Se utiliza una clave hash + un valor clave sal que es aleatorio, para evitar que una misma contraseña tenga el mismo hash.
+<span class="fc" id="L15">    val claveHash: String,</span>
+<span class="fc" id="L16">    val claveSal: String,</span>
+        //El rol queda predeterminado a cliente, evitando así la creación accidental de un admin
+<span class="fc" id="L18">    val rol: RolUsuario = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L19">    val terminosVersion: String,</span>
+        //Terminos aceptados queda sin valor predeterminado evitando así un falso positivo
+<span class="fc" id="L21">    val terminosAceptadosEn: Long,</span>
+<span class="fc" id="L22">    val creadoEn: Long = System.currentTimeMillis(),</span>
+        //Solicitud de creador (ACC-07): null si nunca la pidió; PENDIENTE bloquea el inicio de sesión (RN-29)
+<span class="fc" id="L24">    val solicitudCreador: EstadoSolicitud? = null,</span>
+<span class="fc" id="L25">    val solicitadoEn: Long? = null,</span>
+        //quién y cuándo la respondió, para avisar si ya fue respondida (EXC-09)
+<span class="fc" id="L27">    val solicitudResueltaEn: Long? = null,</span>
+<span class="fc" id="L28">    val solicitudResueltaPor: String? = null</span>
+<span class="fc" id="L29">)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

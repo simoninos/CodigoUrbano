@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProgresoPunto.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.model</a> &gt; <span class="el_source">ProgresoPunto.kt</span></div><h1>ProgresoPunto.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.model
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import java.util.UUID
+
+//Puntos que entrega cada actividad de un lugar (RN-01 a RN-03). El máximo de un lugar es la suma: 10 + 50 + 20 = 80
+const val PUNTOS_ESCANEO = 10
+const val PUNTOS_CAPSULA = 50
+const val PUNTOS_SELFIE = 20
+const val PUNTOS_MAXIMOS_LUGAR = PUNTOS_ESCANEO + PUNTOS_CAPSULA + PUNTOS_SELFIE
+
+//Una fila por usuario y lugar, que se crea al escanear el QR.
+//Si no existe la fila, el lugar sigue bloqueado para ese usuario.
+//El índice único impide que el mismo usuario tenga dos filas del mismo lugar (no se suman 10 puntos dos veces)
+//v3: clave foránea a puntos_interes con RESTRICT: la base no deja eliminar un punto que alguien escaneó (RN-30)
+@Entity(
+    tableName = &quot;progreso_puntos&quot;,
+    indices = [
+        Index(value = [&quot;usuarioId&quot;, &quot;puntoId&quot;], unique = true),
+        Index(value = [&quot;puntoId&quot;])
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = PuntoInteres::class,
+            parentColumns = [&quot;id&quot;],
+            childColumns = [&quot;puntoId&quot;],
+            onDelete = ForeignKey.RESTRICT
+        )
+    ]
+)
+<span class="fc" id="L35">data class ProgresoPunto(</span>
+<span class="fc" id="L36">    @PrimaryKey</span>
+<span class="fc" id="L37">    val id: String = UUID.randomUUID().toString(),</span>
+<span class="fc" id="L38">    val usuarioId: String,</span>
+<span class="fc" id="L39">    val puntoId: String,</span>
+<span class="fc" id="L40">    val escaneadoEn: Long = System.currentTimeMillis(),</span>
+    //Embedded guarda la ubicación como tres columnas: escaneo_latitud, escaneo_longitud y escaneo_altitud
+<span class="fc" id="L42">    @Embedded(prefix = &quot;escaneo_&quot;)</span>
+    val escaneoUbicacion: Ubicacion,
+<span class="fc" id="L44">    val puntosEscaneo: Int = PUNTOS_ESCANEO,</span>
+    //se llena al terminar la cápsula; también decide si el reproductor va bloqueado o libre (RN-08)
+<span class="fc" id="L46">    val capsulaVistaEn: Long? = null,</span>
+<span class="fc" id="L47">    val puntosCapsula: Int = 0,</span>
+<span class="fc" id="L48">    val selfieUri: String? = null,</span>
+<span class="fc" id="L49">    val selfieEn: Long? = null,</span>
+<span class="fc" id="L50">    val puntosSelfie: Int = 0,</span>
+    //false hasta que el servidor confirme el escaneo
+<span class="fc" id="L52">    val sincronizado: Boolean = false,</span>
+    //SEG-01: la ubicación del escaneo venía de una app de GPS falso, y la precisión que informó el GPS
+<span class="fc" id="L54">    val escaneoSimulado: Boolean = false,</span>
+<span class="fc" id="L55">    val escaneoPrecision: Double? = null,</span>
+    //SEG-03: el texto completo del QR leído, con su firma; el servidor la revisa al sincronizar
+<span class="fc" id="L57">    val codigoQrLeido: String? = null</span>
+<span class="fc" id="L58">)</span>
+
+//El estado y el avance no se guardan: se calculan con estas dos funciones.
+//Así Simon (Mapa y Detalle) y Mis lugares cuentan los puntos de la misma forma.
+<span class="fc" id="L62">fun ProgresoPunto.puntosTotales(): Int = puntosEscaneo + puntosCapsula + puntosSelfie</span>
+
+<span class="fc bfc" id="L64" title="All 2 branches covered.">fun ProgresoPunto.estaCompletado(): Boolean = puntosTotales() &gt;= PUNTOS_MAXIMOS_LUGAR</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

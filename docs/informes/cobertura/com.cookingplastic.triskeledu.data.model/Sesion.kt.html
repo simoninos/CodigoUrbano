@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Sesion.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.model</a> &gt; <span class="el_source">Sesion.kt</span></div><h1>Sesion.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.model
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+//La llave foránea impide guardar un usuarioId que no exista. SET_NULL: si se borra el usuario,
+//la sesión queda en null (&quot;nadie conectado&quot;) y la fila 1 sigue existiendo.
+//El índice lo pide Room para no recorrer la tabla entera cuando cambian los usuarios
+@Entity(
+    tableName = &quot;sesiones&quot;,
+    foreignKeys = [ForeignKey(entity = Usuario::class, parentColumns = [&quot;id&quot;], childColumns = [&quot;usuarioId&quot;], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index(value = [&quot;usuarioId&quot;])]
+)
+<span class="fc" id="L16">data class Sesion(</span>
+        //Valor fijo y escritura por defecto, así cuando Room busque la reemplaza
+<span class="pc" id="L18">    @PrimaryKey</span>
+<span class="fc" id="L19">    val id: Int = 1,</span>
+        //Así, cuando recién tengan la app o cierren sesión, así el sistema detecta que no hay nadie conectado
+<span class="pc" id="L21">    val usuarioId: String? = null,</span>
+        //token del backend (BKD-02); queda en null mientras no exista el backend
+<span class="pc" id="L23">    val token: String? = null</span>
+<span class="fc" id="L24">)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

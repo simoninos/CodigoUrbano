@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecuperarViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.login</a> &gt; <span class="el_source">RecuperarViewModel.kt</span></div><h1>RecuperarViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.login
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.simulacion.RecuperacionRepository
+import com.cookingplastic.triskeledu.domain.rules.Validaciones
+import com.cookingplastic.triskeledu.domain.rules.primerCampoConError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P02b: recuperar la contraseña con un código de 6 dígitos (ACC-05). El código lo &quot;envía&quot; la simulación (SIM-01)
+<span class="fc" id="L19">class RecuperarViewModel(private val recuperacionRepository: RecuperacionRepository) : ViewModel() {</span>
+
+<span class="fc" id="L21">    private val _estado = MutableStateFlow(RecuperarUiState())</span>
+<span class="fc" id="L22">    val estado: StateFlow&lt;RecuperarUiState&gt; = _estado.asStateFlow()</span>
+
+    fun onEvent(evento: RecuperarUiEvent) {
+<span class="fc" id="L25">        when (evento) {</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            is RecuperarUiEvent.OnCorreoChange -&gt; _estado.update {</span>
+<span class="fc" id="L27">                it.copy(correo = evento.valor, errorCorreo = Validaciones.validarCorreo(evento.valor.trim()))</span>
+            }
+            //solo números y hasta 6
+<span class="fc bfc" id="L30" title="All 2 branches covered.">            is RecuperarUiEvent.OnCodigoChange -&gt; _estado.update {</span>
+<span class="fc" id="L31">                it.copy(codigo = evento.valor.filter(Char::isDigit).take(6), errorCodigo = null)</span>
+            }
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            is RecuperarUiEvent.OnClaveNuevaChange -&gt; _estado.update {</span>
+<span class="fc" id="L34">                it.copy(</span>
+<span class="fc" id="L35">                    claveNueva = evento.valor,</span>
+<span class="fc" id="L36">                    errorClave = Validaciones.validarClaveRegistro(evento.valor),</span>
+<span class="pc bpc" id="L37" title="2 of 4 branches missed.">                    errorRepetirClave = if (it.repetirClave.isEmpty()) null else Validaciones.validarRepetirClave(evento.valor, it.repetirClave)</span>
+<span class="fc" id="L38">                )</span>
+            }
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            is RecuperarUiEvent.OnRepetirClaveChange -&gt; _estado.update {</span>
+<span class="fc" id="L41">                it.copy(repetirClave = evento.valor, errorRepetirClave = Validaciones.validarRepetirClave(it.claveNueva, evento.valor))</span>
+            }
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            RecuperarUiEvent.OnEnviarCodigo -&gt; pedirCodigo()</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">            RecuperarUiEvent.OnReenviarCodigo -&gt; _estado.update { it.copy(pedirPermiso = true, mensaje = null) }</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            is RecuperarUiEvent.OnPermisoRespondido -&gt; enviarCodigo(evento.concedido)</span>
+<span class="fc" id="L46">            RecuperarUiEvent.OnCambiarClave -&gt; cambiarClave()</span>
+        }
+<span class="fc" id="L48">    }</span>
+
+    //RN-18: primero se revisa el correo; si está bien, la pantalla pide el permiso y después se envía
+    private fun pedirCodigo() {
+<span class="fc" id="L52">        val actual = _estado.value</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        if (actual.cargando) return</span>
+<span class="fc" id="L54">        val error = Validaciones.validarCorreo(actual.correo.trim())</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        if (error != null) {</span>
+<span class="nc" id="L56">            _estado.update { it.copy(errorCorreo = error, campoConError = CampoRecuperar.CORREO, intentoEnvio = it.intentoEnvio + 1) }</span>
+<span class="nc" id="L57">            return</span>
+        }
+<span class="fc" id="L59">        _estado.update { it.copy(pedirPermiso = true) }</span>
+<span class="fc" id="L60">    }</span>
+
+    private fun enviarCodigo(notificacionesPermitidas: Boolean) {
+<span class="fc" id="L63">        val reenvio = _estado.value.codigoEnviado</span>
+<span class="fc" id="L64">        _estado.update { it.copy(pedirPermiso = false, cargando = true) }</span>
+<span class="fc" id="L65">        viewModelScope.launch {</span>
+<span class="fc" id="L66">            try {</span>
+<span class="fc" id="L67">                recuperacionRepository.enviarCodigo(_estado.value.correo.trim().lowercase())</span>
+<span class="fc" id="L68">                _estado.update {</span>
+<span class="fc" id="L69">                    it.copy(</span>
+<span class="fc" id="L70">                        cargando = false,</span>
+<span class="fc" id="L71">                        codigoEnviado = true,</span>
+<span class="fc" id="L72">                        codigo = &quot;&quot;,</span>
+<span class="fc" id="L73">                        mensaje = when {</span>
+                            //EXC-03: sin permiso el código no aparece como notificación
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">                            !notificacionesPermitidas -&gt; &quot;Activa las notificaciones en Ajustes para ver el código y toca «Reenviar código».&quot;</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">                            reenvio -&gt; &quot;Te enviamos un código nuevo.&quot;</span>
+<span class="fc" id="L77">                            else -&gt; null</span>
+                        }
+<span class="fc" id="L79">                    )</span>
+                }
+<span class="nc" id="L81">            } catch (e: Exception) {</span>
+<span class="nc" id="L82">                _estado.update { it.copy(cargando = false, mensaje = &quot;No se pudo enviar el código, intenta de nuevo&quot;) }</span>
+            }
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">    }</span>
+
+    private fun cambiarClave() {
+<span class="fc" id="L88">        val actual = _estado.value</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (actual.cargando) return</span>
+        //RN-18: errores de todos los campos, también de los vacíos
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        val errorCodigo = if (actual.codigo.length == 6) null else CODIGO_INVALIDO</span>
+<span class="fc" id="L92">        val errorClave = Validaciones.validarClaveRegistro(actual.claveNueva)</span>
+<span class="fc bfc" id="L93" title="All 4 branches covered.">        val errorRepetir = if (actual.repetirClave.isEmpty()) &quot;Repite tu contraseña&quot;</span>
+<span class="fc" id="L94">            else Validaciones.validarRepetirClave(actual.claveNueva, actual.repetirClave)</span>
+<span class="fc" id="L95">        val primero = primerCampoConError(</span>
+<span class="fc" id="L96">            CampoRecuperar.CODIGO to errorCodigo,</span>
+<span class="fc" id="L97">            CampoRecuperar.CLAVE_NUEVA to errorClave,</span>
+<span class="fc" id="L98">            CampoRecuperar.REPETIR_CLAVE to errorRepetir</span>
+        )
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (primero != null) {</span>
+<span class="fc" id="L101">            _estado.update {</span>
+<span class="fc" id="L102">                it.copy(</span>
+<span class="fc" id="L103">                    errorCodigo = errorCodigo,</span>
+<span class="fc" id="L104">                    errorClave = errorClave,</span>
+<span class="fc" id="L105">                    errorRepetirClave = errorRepetir,</span>
+<span class="fc" id="L106">                    campoConError = primero,</span>
+<span class="fc" id="L107">                    intentoEnvio = it.intentoEnvio + 1</span>
+<span class="fc" id="L108">                )</span>
+            }
+<span class="fc" id="L110">            return</span>
+        }
+
+<span class="fc" id="L113">        _estado.update { it.copy(cargando = true, mensaje = null) }</span>
+<span class="fc" id="L114">        viewModelScope.launch {</span>
+<span class="fc" id="L115">            try {</span>
+<span class="fc" id="L116">                val cambiada = recuperacionRepository.cambiarClave(actual.correo.trim().lowercase(), actual.codigo, actual.claveNueva)</span>
+<span class="fc" id="L117">                _estado.update {</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                    if (cambiada) it.copy(cargando = false, listo = true)</span>
+                    //vencido, usado o distinto: el mismo mensaje (ERS 4)
+<span class="fc" id="L120">                    else it.copy(</span>
+<span class="fc" id="L121">                        cargando = false,</span>
+<span class="fc" id="L122">                        errorCodigo = CODIGO_INVALIDO,</span>
+<span class="fc" id="L123">                        campoConError = CampoRecuperar.CODIGO,</span>
+<span class="fc" id="L124">                        intentoEnvio = it.intentoEnvio + 1</span>
+<span class="fc" id="L125">                    )</span>
+                }
+<span class="nc" id="L127">            } catch (e: Exception) {</span>
+<span class="nc" id="L128">                _estado.update { it.copy(cargando = false, mensaje = &quot;No se pudo cambiar la contraseña, intenta de nuevo&quot;) }</span>
+            }
+<span class="fc" id="L130">        }</span>
+<span class="fc" id="L131">    }</span>
+
+    companion object {
+        const val CODIGO_INVALIDO = &quot;El código no es válido o ya venció&quot;
+
+<span class="pc" id="L136">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L137">            initializer {</span>
+<span class="nc" id="L138">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L139">                RecuperarViewModel(app.container.recuperacionRepository)</span>
+            }
+<span class="fc" id="L141">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

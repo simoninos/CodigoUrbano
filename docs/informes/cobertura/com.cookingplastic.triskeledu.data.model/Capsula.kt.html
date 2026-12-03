@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Capsula.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.model</a> &gt; <span class="el_source">Capsula.kt</span></div><h1>Capsula.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.model
+
+import java.util.UUID
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.cookingplastic.triskeledu.data.local.DatosPrueba
+
+//v3: la cápsula tiene creador, estado y fechas. El creador es un usuario (clave foránea con índice)
+@Entity(
+    tableName = &quot;capsulas&quot;,
+    foreignKeys = [ForeignKey(entity = Usuario::class, parentColumns = [&quot;id&quot;], childColumns = [&quot;creadorId&quot;])],
+    indices = [Index(value = [&quot;creadorId&quot;])]
+)
+<span class="fc" id="L16">data class Capsula(</span>
+<span class="fc" id="L17">    @PrimaryKey</span>
+<span class="nc" id="L18">    val id: String = UUID.randomUUID().toString(),</span>
+<span class="fc" id="L19">    val titulo: String,</span>
+<span class="fc" id="L20">    val descripcion: String? = null,</span>
+    //enlace de Drive (RN-26); null = sin enlace, solo en los datos de prueba (RN-35)
+<span class="fc" id="L22">    val urlStream: String?,</span>
+<span class="fc" id="L23">    val categoria: CategoriaCapsula,</span>
+<span class="fc" id="L24">    val duracionSegundos: Int,</span>
+<span class="fc" id="L25">    val estado: EstadoCapsula = EstadoCapsula.BORRADOR,</span>
+<span class="fc" id="L26">    val creadorId: String,</span>
+<span class="fc" id="L27">    val creadaEn: Long = System.currentTimeMillis(),</span>
+    //se llena al publicar y vuelve a null al retirar la publicación
+<span class="fc" id="L29">    val publicadaEn: Long? = null</span>
+<span class="fc" id="L30">)</span>
+
+<span class="pc bpc" id="L32" title="1 of 6 branches missed.">fun Capsula.tieneEnlace(): Boolean = !urlStream.isNullOrBlank()</span>
+
+//RN-14: para activar un punto, su cápsula debe estar PUBLICADA y tener enlace.
+//Excepción de demo: las cápsulas de los datos de prueba sirven aunque no tengan enlace (RN-35)
+fun Capsula.sirveParaActivar(): Boolean =
+<span class="fc bfc" id="L37" title="All 6 branches covered.">    estado == EstadoCapsula.PUBLICADA &amp;&amp; (tieneEnlace() || id in DatosPrueba.idsCapsulasPrueba)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

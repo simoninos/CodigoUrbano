@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ValidacionCapsula.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.domain.rules</a> &gt; <span class="el_source">ValidacionCapsula.kt</span></div><h1>ValidacionCapsula.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.domain.rules
+
+import com.cookingplastic.triskeledu.data.model.CategoriaCapsula
+
+//Validaciones del formulario P18 (ERS 4, RN-25 y RN-26). Cada una devuelve el mensaje de error o null
+object ValidacionCapsula {
+
+    const val TITULO_MINIMO = 3
+    const val TITULO_MAXIMO = 80
+    const val DESCRIPCION_MAXIMA = 300
+    //RN-26: 3 minutos como máximo
+    const val DURACION_MAXIMA = 180
+
+    fun validarTitulo(titulo: String): String? {
+<span class="fc" id="L15">        val limpio = titulo.trim()</span>
+<span class="fc" id="L16">        return when {</span>
+<span class="fc bfc" id="L17" title="All 4 branches covered.">            limpio.isEmpty() -&gt; &quot;El título es obligatorio&quot;</span>
+<span class="fc bfc" id="L18" title="All 6 branches covered.">            limpio.length !in TITULO_MINIMO..TITULO_MAXIMO -&gt; &quot;El título debe tener entre $TITULO_MINIMO y $TITULO_MAXIMO caracteres&quot;</span>
+<span class="fc" id="L19">            else -&gt; null</span>
+        }
+    }
+
+    fun validarDescripcion(descripcion: String): String? =
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (descripcion.trim().length &gt; DESCRIPCION_MAXIMA) &quot;Máximo $DESCRIPCION_MAXIMA caracteres&quot; else null</span>
+
+    fun validarCategoria(categoria: CategoriaCapsula?): String? =
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (categoria == null) &quot;Elige una categoría&quot; else null</span>
+
+    //RN-26: obligatorio y de Google Drive (drive.google.com/file/d/… o ?id=…)
+    fun validarEnlace(enlace: String): String? =
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (EnlaceVideo.idDeDrive(enlace.trim()) == null) &quot;Pega un enlace de Google Drive&quot; else null</span>
+
+    //en segundos, de 1 a 180
+    fun validarDuracion(texto: String): String? {
+<span class="fc" id="L35">        val segundos = texto.trim().toIntOrNull()</span>
+<span class="fc" id="L36">        return when {</span>
+<span class="fc bfc" id="L37" title="All 4 branches covered.">            segundos == null || segundos &lt; 1 -&gt; &quot;Ingresa la duración en segundos&quot;</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            segundos &gt; DURACION_MAXIMA -&gt; &quot;La cápsula debe durar 3 minutos como máximo&quot;</span>
+<span class="fc" id="L39">            else -&gt; null</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

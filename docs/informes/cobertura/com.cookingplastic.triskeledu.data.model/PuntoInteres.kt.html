@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PuntoInteres.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.model</a> &gt; <span class="el_source">PuntoInteres.kt</span></div><h1>PuntoInteres.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.model
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import java.util.UUID
+
+// Tabla de los puntos de interés.
+// - @Embedded guarda la ubicación en tres columnas: latitud, longitud y altitud.
+// - El código QR es único y obligatorio (v3).
+// - Clave foránea a Capsula con SET_NULL: si se borra la cápsula, el punto se conserva
+//   y su capsulaId queda en null (Sin cápsula).
+// - v3: el índice en capsulaId es único: una cápsula pertenece a un solo punto (RN-20).
+//   SQLite permite varios null en un índice único, así que los puntos sin cápsula no chocan.
+@Entity(
+    tableName = &quot;puntos_interes&quot;,
+    indices = [
+        Index(value = [&quot;codigoQr&quot;], unique = true),
+        Index(value = [&quot;capsulaId&quot;], unique = true)
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = Capsula::class,
+            parentColumns = [&quot;id&quot;],
+            childColumns = [&quot;capsulaId&quot;],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ]
+)
+<span class="fc" id="L32">data class PuntoInteres(</span>
+<span class="fc" id="L33">    @PrimaryKey</span>
+<span class="fc" id="L34">    val id: String = UUID.randomUUID().toString(),</span>
+<span class="fc" id="L35">    val nombre: String,</span>
+<span class="fc" id="L36">    val descripcion: String?,</span>
+<span class="fc" id="L37">    val tipo: TipoPuntoInteres,</span>
+<span class="fc" id="L38">    @Embedded</span>
+    val ubicacion: Ubicacion,
+<span class="fc" id="L40">    val imagenUri: String,</span>
+<span class="fc" id="L41">    val descubreMasUrl: String?,</span>
+<span class="fc" id="L42">    val codigoQr: String,</span>
+<span class="fc" id="L43">    val capsulaId: String?,</span>
+<span class="fc" id="L44">    val activo: Boolean = false,</span>
+<span class="fc" id="L45">    val actualizadoEn: Long = System.currentTimeMillis()</span>
+<span class="fc" id="L46">)</span>
+
+// RN-14: un punto solo se puede activar si tiene nombre, imagen, QR y una cápsula PUBLICADA con enlace.
+// La descripción es opcional. El tipo y la ubicación no aceptan null, por eso no se revisan.
+// Recibe la cápsula porque el punto solo guarda su id; null = no tiene o no se encontró
+<span class="fc" id="L51">fun PuntoInteres.puedeActivarse(capsula: Capsula?): Boolean = datosFaltantes(capsula).isEmpty()</span>
+
+// Lo que le falta a un punto para poder activarse, en el orden en que se muestra (RF-A09)
+<span class="fc" id="L54">fun PuntoInteres.datosFaltantes(capsula: Capsula?): List&lt;String&gt; = buildList {</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">    if (nombre.isBlank()) add(&quot;nombre&quot;)</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">    if (imagenUri.isBlank()) add(&quot;imagen&quot;)</span>
+<span class="pc bpc" id="L57" title="3 of 12 branches missed.">    if (capsulaId.isNullOrBlank() || capsula == null || capsula.id != capsulaId || !capsula.sirveParaActivar()) add(&quot;cápsula&quot;)</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">    if (codigoQr.isBlank()) add(&quot;QR&quot;)</span>
+<span class="fc" id="L59">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

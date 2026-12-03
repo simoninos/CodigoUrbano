@@ -1,0 +1,750 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DatosPrueba.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.local</a> &gt; <span class="el_source">DatosPrueba.kt</span></div><h1>DatosPrueba.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.local
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.CategoriaCapsula
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.model.EstadoCapsula
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.model.PUNTOS_CAPSULA
+import com.cookingplastic.triskeledu.data.model.PUNTOS_SELFIE
+import com.cookingplastic.triskeledu.data.model.Preferencias
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.TipoPuntoInteres
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import java.util.UUID
+
+/**
+ * Datos de prueba de la app.
+ *
+ * - Puntos de interés: 16 lugares reales de Santiago Centro. Las coordenadas vienen de Mapcarta
+ *   (datos de OpenStreetMap); cada punto indica su fuente. Las altitudes marcadas &quot;aprox.&quot;
+ *   son estimaciones. El tipo de cada punto es de prueba y no corresponde a su declaratoria oficial.
+ * - Usuarios, cápsulas, preferencias, progreso y comentarios: ficticios.
+ * - Contraseña de todos los usuarios: &quot;Demo1234&quot;. Hash PBKDF2WithHmacSHA256 con
+ *   120000 iteraciones, clave de 32 bytes y sal de 16 bytes, en Base64 sin saltos de línea.
+ * - Los identificadores son UUID fijos, para poder referirse a cada registro desde el código.
+ */
+object DatosPrueba {
+
+    /** Fecha de referencia de los datos: 2026-10-01 12:00 (Chile). */
+    const val FECHA_BASE: Long = 1790866800000L
+    const val CLAVE_DE_PRUEBA = &quot;Demo1234&quot;
+    const val IMAGEN_PRUEBA = &quot;android.resource://com.cookingplastic.triskeledu/drawable/punto_placeholder&quot;
+    //clip vertical de unos 20 s incluido en la app (res/raw), para probar el reproductor sin internet (RN-36)
+    const val CLIP_PRUEBA = &quot;android.resource://com.cookingplastic.triskeledu/raw/capsula_prueba&quot;
+
+    // ---------- ENLACES_CAPSULAS ----------
+    // Enlace de compartir de Google Drive del video de cada punto, entre comillas. Los seis videos de la EP3
+    // (V1 a V6) ya están puestos; para otro punto, pega su enlace en vez de null.
+    // Mientras quede en null, la cápsula funciona sin enlace (RN-35). Si se borra el de La Moneda, vuelve el clip de prueba (RN-36).
+    // Para que se vean, hay que desinstalar la app o borrar sus datos: la base se llena una sola vez.
+    object ENLACES_CAPSULAS {
+        // V1 · «Por qué la Inteligencia Artificial inventa cosas con seguridad»
+<span class="fc" id="L46">        val LA_MONEDA: String? = &quot;https://drive.google.com/file/d/1bli39LeGysXEh2Ax6gyAkHrQa0e8VVAY/view?usp=sharing&quot;</span>
+        // V4 · «La IA que lee pergaminos de carbón»
+<span class="fc" id="L48">        val PRECOLOMBINO: String? = &quot;https://drive.google.com/file/d/12vUa70wHOpW0bS6bZZCbH1_d3Svvrd8T/view?usp=sharing&quot;</span>
+<span class="fc" id="L49">        val BELLAS_ARTES: String? = null</span>
+<span class="fc" id="L50">        val CATEDRAL: String? = null</span>
+        // V3 · «Por qué tu IA inventa respuestas»
+<span class="fc" id="L52">        val PLAZA_ARMAS: String? = &quot;https://drive.google.com/file/d/1n-ZSZP3nPIHP7xChTLB3xjrR6RSnXRsQ/view?usp=sharing&quot;</span>
+        // V6 · «Cómo tu feed predice tu próximo video»
+<span class="fc" id="L54">        val MERCADO_CENTRAL: String? = &quot;https://drive.google.com/file/d/1zSdR-pKlChP2EpGO2eCroTLi0CSLHQoO/view?usp=sharing&quot;</span>
+        // V5 · «El punto ciego de la inteligencia artificial»
+<span class="fc" id="L56">        val SANTA_LUCIA: String? = &quot;https://drive.google.com/file/d/16NaSD7D2dOCrIb_vbU3_7-xE_12rrB_P/view?usp=sharing&quot;</span>
+<span class="fc" id="L57">        val TEATRO_MUNICIPAL: String? = null</span>
+<span class="fc" id="L58">        val SACRAMENTINOS: String? = null</span>
+        // V2 · «Cómo predicen los mapas tu hora de llegada»
+<span class="fc" id="L60">        val ESTACION_MAPOCHO: String? = &quot;https://drive.google.com/file/d/1f95XhZzu-h1xFkwzD9-3DrKPEygoErC1/view?usp=sharing&quot;</span>
+<span class="fc" id="L61">        val PALACIO_COUSINO: String? = null</span>
+<span class="fc" id="L62">        val CORAZON_MARIA: String? = null</span>
+<span class="fc" id="L63">        val MUSEO_MERCED: String? = null</span>
+<span class="fc" id="L64">        val PADRE_ALONSO_OVALLE: String? = null</span>
+<span class="fc" id="L65">        val PARQUE_ALMAGRO: String? = null</span>
+    }
+
+    // ---------- Usuarios ----------
+    // Uno por nivel (1 a 8), el administrador y uno con solicitud de creador pendiente. Contraseña de todos: &quot;Demo1234&quot;.
+    // Van antes que las cápsulas porque cada cápsula guarda el id de su creador (contenido_ia).
+<span class="fc" id="L71">    val USUARIO_CAMILA = Usuario(</span>
+<span class="fc" id="L72">        id = &quot;0b649aaf-8a45-5034-88ad-d6afaa6a408f&quot;,</span>
+<span class="fc" id="L73">        username = &quot;camila_explora&quot;,</span>
+<span class="fc" id="L74">        correo = &quot;camila.explora@ejemplo.cl&quot;,</span>
+<span class="fc" id="L75">        claveHash = &quot;/IS44nDdmqtpFrZvxYfIdFEpfYOKPOGI3B8BYCPUyZY=&quot;,</span>
+<span class="fc" id="L76">        claveSal = &quot;LS6fBUpJ12bZK0zVAbBs+A==&quot;,</span>
+<span class="fc" id="L77">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L78">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L79">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L80">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L82">    val USUARIO_TOMAS = Usuario(</span>
+<span class="fc" id="L83">        id = &quot;b7dc5930-5783-5b18-bc33-0522a4babdae&quot;,</span>
+<span class="fc" id="L84">        username = &quot;tomas_ruta&quot;,</span>
+<span class="fc" id="L85">        correo = &quot;tomas.ruta@ejemplo.cl&quot;,</span>
+<span class="fc" id="L86">        claveHash = &quot;raiMl1hr2uWhNykkJtKAAlfqSHV1T57Go1FaNZEQqHM=&quot;,</span>
+<span class="fc" id="L87">        claveSal = &quot;r56gZjF9+tc5ZIXOKtf8Cg==&quot;,</span>
+<span class="fc" id="L88">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L89">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L90">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L91">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L93">    val USUARIO_NUEVA = Usuario(</span>
+<span class="fc" id="L94">        id = &quot;161ab0d1-c8a3-5449-9ac4-843a6b73d9bc&quot;,</span>
+<span class="fc" id="L95">        username = &quot;usuaria_nueva&quot;,</span>
+<span class="fc" id="L96">        correo = &quot;usuaria.nueva@ejemplo.cl&quot;,</span>
+<span class="fc" id="L97">        claveHash = &quot;u4iQ1vH4MtGWZ5fuChSL895p4a6PWv5WgnzBuflM4Xc=&quot;,</span>
+<span class="fc" id="L98">        claveSal = &quot;PINOWCztWoNKd2ScqD2h9A==&quot;,</span>
+<span class="fc" id="L99">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L100">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L101">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L102">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L104">    val USUARIO_ADMIN = Usuario(</span>
+<span class="fc" id="L105">        id = &quot;2d45eab4-290c-50cf-8f1c-d0c92ceced6d&quot;,</span>
+<span class="fc" id="L106">        username = &quot;admin_triskel&quot;,</span>
+<span class="fc" id="L107">        correo = &quot;admin@ejemplo.cl&quot;,</span>
+<span class="fc" id="L108">        claveHash = &quot;o/CQp8qZzdObHB2J3KCW2Bu+XNF/TzMe4Oqn70Ny2JY=&quot;,</span>
+<span class="fc" id="L109">        claveSal = &quot;5fQwkjPE1PiG7Q4r3kmDHw==&quot;,</span>
+<span class="fc" id="L110">        rol = RolUsuario.ADMINISTRADOR,</span>
+<span class="fc" id="L111">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L112">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L113">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L115">    val USUARIO_CONTENIDO = Usuario(</span>
+<span class="fc" id="L116">        id = &quot;3da6e8de-43cb-54c7-bf54-934bf4e5bc2d&quot;,</span>
+<span class="fc" id="L117">        username = &quot;contenido_ia&quot;,</span>
+<span class="fc" id="L118">        correo = &quot;contenido@ejemplo.cl&quot;,</span>
+<span class="fc" id="L119">        claveHash = &quot;JaCF7Bqk1Zwb2dxy8BlO/oE7enLUpOSfD6TO0jNBi5o=&quot;,</span>
+<span class="fc" id="L120">        claveSal = &quot;/xBmiH9HPIyRv25T5aQEeg==&quot;,</span>
+<span class="fc" id="L121">        rol = RolUsuario.CREADOR,</span>
+<span class="fc" id="L122">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L123">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L124">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L126">    val USUARIO_EXPLORADOR = Usuario(</span>
+<span class="fc" id="L127">        id = &quot;3396dbb4-e1ca-5d63-94e3-24960c2388f0&quot;,</span>
+<span class="fc" id="L128">        username = &quot;explorador_demo&quot;,</span>
+<span class="fc" id="L129">        correo = &quot;explorador.demo@ejemplo.cl&quot;,</span>
+<span class="fc" id="L130">        claveHash = &quot;CInhmeeffv3jAYsQ4IaoVTHAEpNHqf02b6RN8aWQfyI=&quot;,</span>
+<span class="fc" id="L131">        claveSal = &quot;miVdZRmtfGja7XUpPLZNgw==&quot;,</span>
+<span class="fc" id="L132">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L133">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L134">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L135">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L137">    val USUARIO_GUARDIAN = Usuario(</span>
+<span class="fc" id="L138">        id = &quot;6ff3eafc-05b8-58da-8c31-2670817e76ba&quot;,</span>
+<span class="fc" id="L139">        username = &quot;guardian_demo&quot;,</span>
+<span class="fc" id="L140">        correo = &quot;guardian.demo@ejemplo.cl&quot;,</span>
+<span class="fc" id="L141">        claveHash = &quot;4uURltgOyDUeR+FbEdikCdBa+VPPj2OD9RjV4ioAc5c=&quot;,</span>
+<span class="fc" id="L142">        claveSal = &quot;sUTmopOAq7StRD1UpxjNEg==&quot;,</span>
+<span class="fc" id="L143">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L144">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L145">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L146">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L148">    val USUARIO_SABIO = Usuario(</span>
+<span class="fc" id="L149">        id = &quot;5759134f-d1d2-50d7-94d9-4356358c7b78&quot;,</span>
+<span class="fc" id="L150">        username = &quot;sabio_demo&quot;,</span>
+<span class="fc" id="L151">        correo = &quot;sabio.demo@ejemplo.cl&quot;,</span>
+<span class="fc" id="L152">        claveHash = &quot;jpa8OAINtfolMjW11+xU126d6sfd6i992CaaXy6opp0=&quot;,</span>
+<span class="fc" id="L153">        claveSal = &quot;jyvy1HNIWdf9Hr+3gNYGhA==&quot;,</span>
+<span class="fc" id="L154">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L155">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L156">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L157">        creadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L159">    val USUARIO_MAESTRO = Usuario(</span>
+<span class="fc" id="L160">        id = &quot;278657b1-458e-516b-9a00-3aaf31038f8a&quot;,</span>
+<span class="fc" id="L161">        username = &quot;maestro_demo&quot;,</span>
+<span class="fc" id="L162">        correo = &quot;maestro.demo@ejemplo.cl&quot;,</span>
+<span class="fc" id="L163">        claveHash = &quot;pXZM7EOTlQh4PlKXUG9AzgkuROwtSH8ajoikdD4VT2w=&quot;,</span>
+<span class="fc" id="L164">        claveSal = &quot;NigOUV8+AsYoViNJfTsRBw==&quot;,</span>
+<span class="fc" id="L165">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L166">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L167">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L168">        creadoEn = FECHA_BASE,</span>
+    )
+    // Pidió ser creador al registrarse: no puede entrar hasta que el administrador responda (RN-29)
+<span class="fc" id="L171">    val USUARIO_PENDIENTE = Usuario(</span>
+<span class="fc" id="L172">        id = &quot;a359dd22-2a9c-5d55-b44f-6636972a25ca&quot;,</span>
+<span class="fc" id="L173">        username = &quot;pendiente_demo&quot;,</span>
+<span class="fc" id="L174">        correo = &quot;pendiente.demo@ejemplo.cl&quot;,</span>
+<span class="fc" id="L175">        claveHash = &quot;fsqgFdix6zso2bBUA/+KTFxi5JoGkGQi7N7tDlgNRvg=&quot;,</span>
+<span class="fc" id="L176">        claveSal = &quot;J2fcgvp1chfV4unmI+Z1Vw==&quot;,</span>
+<span class="fc" id="L177">        rol = RolUsuario.CLIENTE,</span>
+<span class="fc" id="L178">        terminosVersion = &quot;1.0&quot;,</span>
+<span class="fc" id="L179">        terminosAceptadosEn = FECHA_BASE,</span>
+<span class="fc" id="L180">        creadoEn = FECHA_BASE,</span>
+<span class="fc" id="L181">        solicitudCreador = EstadoSolicitud.PENDIENTE,</span>
+<span class="fc" id="L182">        solicitadoEn = FECHA_BASE,</span>
+    )
+    // En el orden del acceso rápido: un usuario por nivel, después el administrador y el pendiente
+<span class="fc" id="L185">    val usuarios: List&lt;Usuario&gt; = listOf(</span>
+<span class="fc" id="L186">        USUARIO_NUEVA, USUARIO_EXPLORADOR, USUARIO_CAMILA, USUARIO_TOMAS, USUARIO_CONTENIDO,</span>
+<span class="fc" id="L187">        USUARIO_GUARDIAN, USUARIO_SABIO, USUARIO_MAESTRO, USUARIO_ADMIN, USUARIO_PENDIENTE,</span>
+    )
+
+    // ---------- Cápsulas ----------
+    // Una cápsula propia por punto (RN-20), todas PUBLICADAS por contenido_ia, más una en borrador y una
+    // publicada, las dos sin punto.
+    // Los seis puntos de los videos V1 a V6 tienen su enlace de Drive; el resto queda sin enlace (RN-35).
+    private fun capsulaPublicada(id: String, titulo: String, descripcion: String, categoria: CategoriaCapsula, duracion: Int, enlace: String?) =
+<span class="fc" id="L195">        Capsula(</span>
+<span class="fc" id="L196">            id = id,</span>
+<span class="fc" id="L197">            titulo = titulo,</span>
+<span class="fc" id="L198">            descripcion = descripcion,</span>
+<span class="fc" id="L199">            urlStream = enlace,</span>
+<span class="fc" id="L200">            categoria = categoria,</span>
+<span class="fc" id="L201">            duracionSegundos = duracion,</span>
+<span class="fc" id="L202">            estado = EstadoCapsula.PUBLICADA,</span>
+<span class="fc" id="L203">            creadorId = USUARIO_CONTENIDO.id,</span>
+<span class="fc" id="L204">            creadaEn = FECHA_BASE,</span>
+<span class="fc" id="L205">            publicadaEn = FECHA_BASE,</span>
+<span class="fc" id="L206">        )</span>
+<span class="fc" id="L207">    val CAPSULA_LA_MONEDA = capsulaPublicada(</span>
+<span class="fc" id="L208">        id = &quot;26ad7dd3-f096-5aa5-9af8-bd960eb2b377&quot;,</span>
+<span class="fc" id="L209">        titulo = &quot;¿Qué es la inteligencia artificial?&quot;,</span>
+<span class="fc" id="L210">        descripcion = &quot;Una introducción corta a qué hace una IA y qué no.&quot;,</span>
+<span class="fc" id="L211">        categoria = CategoriaCapsula.QUE_ES_IA,</span>
+<span class="fc" id="L212">        duracion = 20,</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">        enlace = ENLACES_CAPSULAS.LA_MONEDA ?: CLIP_PRUEBA,</span>
+    )
+<span class="fc" id="L215">    val CAPSULA_PRECOLOMBINO = capsulaPublicada(</span>
+<span class="fc" id="L216">        id = &quot;40b5663b-077d-5d87-bad8-efd95d1c4142&quot;,</span>
+<span class="fc" id="L217">        titulo = &quot;La IA que lee el pasado&quot;,</span>
+<span class="fc" id="L218">        descripcion = &quot;Cómo la IA ayuda a leer y restaurar textos antiguos que parecían perdidos.&quot;,</span>
+<span class="fc" id="L219">        categoria = CategoriaCapsula.HISTORIA_PATRIMONIO,</span>
+<span class="fc" id="L220">        duracion = 60,</span>
+<span class="fc" id="L221">        enlace = ENLACES_CAPSULAS.PRECOLOMBINO,</span>
+    )
+<span class="fc" id="L223">    val CAPSULA_BELLAS_ARTES = capsulaPublicada(</span>
+<span class="fc" id="L224">        id = &quot;ca694e3c-4d6d-593b-8f1d-9f9affe21e64&quot;,</span>
+<span class="fc" id="L225">        titulo = &quot;IA que crea imágenes: ¿quién es el artista?&quot;,</span>
+<span class="fc" id="L226">        descripcion = &quot;Qué pasa con la autoría cuando una IA pinta.&quot;,</span>
+<span class="fc" id="L227">        categoria = CategoriaCapsula.IA_RESPONSABLE,</span>
+<span class="fc" id="L228">        duracion = 90,</span>
+<span class="fc" id="L229">        enlace = ENLACES_CAPSULAS.BELLAS_ARTES,</span>
+    )
+<span class="fc" id="L231">    val CAPSULA_CATEDRAL = capsulaPublicada(</span>
+<span class="fc" id="L232">        id = &quot;b65f07e5-4591-58ab-9c0e-d0806c0d2042&quot;,</span>
+<span class="fc" id="L233">        titulo = &quot;Restaurar el patrimonio con visión por computador&quot;,</span>
+<span class="fc" id="L234">        descripcion = &quot;Cómo una cámara y una IA ayudan a cuidar edificios antiguos.&quot;,</span>
+<span class="fc" id="L235">        categoria = CategoriaCapsula.HISTORIA_PATRIMONIO,</span>
+<span class="fc" id="L236">        duracion = 120,</span>
+<span class="fc" id="L237">        enlace = ENLACES_CAPSULAS.CATEDRAL,</span>
+    )
+<span class="fc" id="L239">    val CAPSULA_PLAZA_ARMAS = capsulaPublicada(</span>
+<span class="fc" id="L240">        id = &quot;9fa4bdeb-8dca-563b-a114-11d0672287ac&quot;,</span>
+<span class="fc" id="L241">        titulo = &quot;Estudiar con IA sin que piense por ti&quot;,</span>
+<span class="fc" id="L242">        descripcion = &quot;Cómo usar la IA para aprender y por qué hay que revisar lo que responde.&quot;,</span>
+<span class="fc" id="L243">        categoria = CategoriaCapsula.IA_VIDA_DIARIA,</span>
+<span class="fc" id="L244">        duracion = 100,</span>
+<span class="fc" id="L245">        enlace = ENLACES_CAPSULAS.PLAZA_ARMAS,</span>
+    )
+<span class="fc" id="L247">    val CAPSULA_MERCADO_CENTRAL = capsulaPublicada(</span>
+<span class="fc" id="L248">        id = &quot;dfc2dfaf-63a1-51f0-90ac-f8de83a22f98&quot;,</span>
+<span class="fc" id="L249">        titulo = &quot;Recomendaciones: cómo una app adivina lo que te gusta&quot;,</span>
+<span class="fc" id="L250">        descripcion = &quot;Los sistemas que sugieren música, videos y compras.&quot;,</span>
+<span class="fc" id="L251">        categoria = CategoriaCapsula.IA_VIDA_DIARIA,</span>
+<span class="fc" id="L252">        duracion = 80,</span>
+<span class="fc" id="L253">        enlace = ENLACES_CAPSULAS.MERCADO_CENTRAL,</span>
+    )
+<span class="fc" id="L255">    val CAPSULA_SANTA_LUCIA = capsulaPublicada(</span>
+<span class="fc" id="L256">        id = &quot;2869a974-6053-5600-b71d-574229d91702&quot;,</span>
+<span class="fc" id="L257">        titulo = &quot;Sesgos: la IA repite los errores de sus datos&quot;,</span>
+<span class="fc" id="L258">        descripcion = &quot;Por qué una IA puede ser injusta si aprende de datos desequilibrados.&quot;,</span>
+<span class="fc" id="L259">        categoria = CategoriaCapsula.IA_RESPONSABLE,</span>
+<span class="fc" id="L260">        duracion = 75,</span>
+<span class="fc" id="L261">        enlace = ENLACES_CAPSULAS.SANTA_LUCIA,</span>
+    )
+<span class="pc" id="L263">    val CAPSULA_TEATRO_MUNICIPAL = capsulaPublicada(</span>
+<span class="fc" id="L264">        id = &quot;1d0455b2-3901-5775-af62-be53f4fcdbe7&quot;,</span>
+<span class="fc" id="L265">        titulo = &quot;Música compuesta con IA&quot;,</span>
+<span class="fc" id="L266">        descripcion = &quot;Qué puede crear una IA y qué sigue siendo humano.&quot;,</span>
+<span class="fc" id="L267">        categoria = CategoriaCapsula.IA_VIDA_DIARIA,</span>
+<span class="fc" id="L268">        duracion = 110,</span>
+<span class="fc" id="L269">        enlace = ENLACES_CAPSULAS.TEATRO_MUNICIPAL,</span>
+    )
+<span class="pc" id="L271">    val CAPSULA_SACRAMENTINOS = capsulaPublicada(</span>
+<span class="fc" id="L272">        id = &quot;9a9eab82-3aea-55f3-99dc-ac127a8760f2&quot;,</span>
+<span class="fc" id="L273">        titulo = &quot;Reconocer estilos arquitectónicos con IA&quot;,</span>
+<span class="fc" id="L274">        descripcion = &quot;Una IA que distingue estilos a partir de fotos.&quot;,</span>
+<span class="fc" id="L275">        categoria = CategoriaCapsula.HISTORIA_PATRIMONIO,</span>
+<span class="fc" id="L276">        duracion = 95,</span>
+<span class="fc" id="L277">        enlace = ENLACES_CAPSULAS.SACRAMENTINOS,</span>
+    )
+<span class="fc" id="L279">    val CAPSULA_ESTACION_MAPOCHO = capsulaPublicada(</span>
+<span class="fc" id="L280">        id = &quot;099f50aa-4c1b-58f2-ba63-de19da751217&quot;,</span>
+<span class="fc" id="L281">        titulo = &quot;Transporte inteligente en Santiago&quot;,</span>
+<span class="fc" id="L282">        descripcion = &quot;Cómo una app predice a qué hora vas a llegar.&quot;,</span>
+<span class="fc" id="L283">        categoria = CategoriaCapsula.IA_CIUDAD,</span>
+<span class="fc" id="L284">        duracion = 130,</span>
+<span class="fc" id="L285">        enlace = ENLACES_CAPSULAS.ESTACION_MAPOCHO,</span>
+    )
+<span class="pc" id="L287">    val CAPSULA_PALACIO_COUSINO = capsulaPublicada(</span>
+<span class="fc" id="L288">        id = &quot;73c6310f-8e66-58b3-8486-1adabd98d20d&quot;,</span>
+<span class="fc" id="L289">        titulo = &quot;Digitalizar archivos históricos con IA&quot;,</span>
+<span class="fc" id="L290">        descripcion = &quot;Leer documentos antiguos sin dañarlos.&quot;,</span>
+<span class="fc" id="L291">        categoria = CategoriaCapsula.HISTORIA_PATRIMONIO,</span>
+<span class="fc" id="L292">        duracion = 105,</span>
+<span class="fc" id="L293">        enlace = ENLACES_CAPSULAS.PALACIO_COUSINO,</span>
+    )
+<span class="pc" id="L295">    val CAPSULA_CORAZON_MARIA = capsulaPublicada(</span>
+<span class="fc" id="L296">        id = &quot;c1e91a22-ffcf-5366-9d12-668bd798a86c&quot;,</span>
+<span class="fc" id="L297">        titulo = &quot;La ciudad que aprende: sensores y datos&quot;,</span>
+<span class="fc" id="L298">        descripcion = &quot;Datos del tránsito y del aire que una ciudad puede usar mejor.&quot;,</span>
+<span class="fc" id="L299">        categoria = CategoriaCapsula.IA_CIUDAD,</span>
+<span class="fc" id="L300">        duracion = 140,</span>
+<span class="fc" id="L301">        enlace = ENLACES_CAPSULAS.CORAZON_MARIA,</span>
+    )
+<span class="pc" id="L303">    val CAPSULA_MUSEO_MERCED = capsulaPublicada(</span>
+<span class="fc" id="L304">        id = &quot;ee7f8867-9edb-5f80-8e88-e6fbfac48cd6&quot;,</span>
+<span class="fc" id="L305">        titulo = &quot;Traductores automáticos en el museo&quot;,</span>
+<span class="fc" id="L306">        descripcion = &quot;Cómo una IA traduce textos y audios para los visitantes.&quot;,</span>
+<span class="fc" id="L307">        categoria = CategoriaCapsula.IA_VIDA_DIARIA,</span>
+<span class="fc" id="L308">        duracion = 85,</span>
+<span class="fc" id="L309">        enlace = ENLACES_CAPSULAS.MUSEO_MERCED,</span>
+    )
+<span class="pc" id="L311">    val CAPSULA_PADRE_ALONSO_OVALLE = capsulaPublicada(</span>
+<span class="fc" id="L312">        id = &quot;bd5c9225-a0a9-504e-af83-56bfe0af2957&quot;,</span>
+<span class="fc" id="L313">        titulo = &quot;Aprender con IA: tutores y estudiantes&quot;,</span>
+<span class="fc" id="L314">        descripcion = &quot;Usar la IA para estudiar sin dejar de pensar por uno mismo.&quot;,</span>
+<span class="fc" id="L315">        categoria = CategoriaCapsula.IA_VIDA_DIARIA,</span>
+<span class="fc" id="L316">        duracion = 150,</span>
+<span class="fc" id="L317">        enlace = ENLACES_CAPSULAS.PADRE_ALONSO_OVALLE,</span>
+    )
+<span class="fc" id="L319">    val CAPSULA_PARQUE_ALMAGRO = capsulaPublicada(</span>
+<span class="fc" id="L320">        id = &quot;a0c0b266-5567-5048-940d-789289e86996&quot;,</span>
+<span class="fc" id="L321">        titulo = &quot;Privacidad: tus datos y la IA&quot;,</span>
+<span class="fc" id="L322">        descripcion = &quot;Qué datos entregas al usar una app y cómo cuidarlos.&quot;,</span>
+<span class="fc" id="L323">        categoria = CategoriaCapsula.IA_RESPONSABLE,</span>
+<span class="fc" id="L324">        duracion = 115,</span>
+<span class="fc" id="L325">        enlace = ENLACES_CAPSULAS.PARQUE_ALMAGRO,</span>
+    )
+    // En borrador y sin punto: para ver las pantallas del creador (P17 y P18)
+<span class="fc" id="L328">    val CAPSULA_BORRADOR = Capsula(</span>
+<span class="fc" id="L329">        id = &quot;3ea41da3-6967-53c8-8e2b-ce39fc142834&quot;,</span>
+<span class="fc" id="L330">        titulo = &quot;Chatbots: conversar con una máquina&quot;,</span>
+<span class="fc" id="L331">        descripcion = &quot;Cómo responde un asistente de chat y cuándo desconfiar.&quot;,</span>
+<span class="fc" id="L332">        urlStream = null,</span>
+<span class="fc" id="L333">        categoria = CategoriaCapsula.QUE_ES_IA,</span>
+<span class="fc" id="L334">        duracionSegundos = 70,</span>
+<span class="fc" id="L335">        estado = EstadoCapsula.BORRADOR,</span>
+<span class="fc" id="L336">        creadorId = USUARIO_CONTENIDO.id,</span>
+<span class="fc" id="L337">        creadaEn = FECHA_BASE,</span>
+    )
+    // Publicada y sin punto (CRE-08): el creador la puede asociar a Palacio Matte, que está Sin cápsula
+<span class="fc" id="L340">    val CAPSULA_LIBRE = capsulaPublicada(</span>
+<span class="fc" id="L341">        id = &quot;7c2f4e1a-9b3d-5e6f-8a1b-2c3d4e5f6a7b&quot;,</span>
+<span class="fc" id="L342">        titulo = &quot;La IA que ordena el tránsito&quot;,</span>
+<span class="fc" id="L343">        descripcion = &quot;Cómo los semáforos inteligentes aprenden del flujo de autos.&quot;,</span>
+<span class="fc" id="L344">        categoria = CategoriaCapsula.IA_CIUDAD,</span>
+<span class="fc" id="L345">        duracion = 64,</span>
+<span class="fc" id="L346">        enlace = null,</span>
+    )
+<span class="fc" id="L348">    val capsulas: List&lt;Capsula&gt; = listOf(</span>
+<span class="fc" id="L349">        CAPSULA_LA_MONEDA,</span>
+<span class="fc" id="L350">        CAPSULA_PRECOLOMBINO,</span>
+<span class="fc" id="L351">        CAPSULA_BELLAS_ARTES,</span>
+<span class="fc" id="L352">        CAPSULA_CATEDRAL,</span>
+<span class="fc" id="L353">        CAPSULA_PLAZA_ARMAS,</span>
+<span class="fc" id="L354">        CAPSULA_MERCADO_CENTRAL,</span>
+<span class="fc" id="L355">        CAPSULA_SANTA_LUCIA,</span>
+<span class="fc" id="L356">        CAPSULA_TEATRO_MUNICIPAL,</span>
+<span class="fc" id="L357">        CAPSULA_SACRAMENTINOS,</span>
+<span class="fc" id="L358">        CAPSULA_ESTACION_MAPOCHO,</span>
+<span class="fc" id="L359">        CAPSULA_PALACIO_COUSINO,</span>
+<span class="fc" id="L360">        CAPSULA_CORAZON_MARIA,</span>
+<span class="fc" id="L361">        CAPSULA_MUSEO_MERCED,</span>
+<span class="fc" id="L362">        CAPSULA_PADRE_ALONSO_OVALLE,</span>
+<span class="fc" id="L363">        CAPSULA_PARQUE_ALMAGRO,</span>
+<span class="fc" id="L364">        CAPSULA_BORRADOR,</span>
+<span class="fc" id="L365">        CAPSULA_LIBRE,</span>
+    )
+
+    // RN-14 (excepción de demo): estas cápsulas activan su punto aunque no tengan enlace.
+    // by lazy: se arma la primera vez que se pide, cuando la lista de arriba ya existe
+<span class="fc" id="L370">    val idsCapsulasPrueba: Set&lt;String&gt; by lazy { capsulas.map { it.id }.toSet() }</span>
+
+    // ---------- Puntos de interés ----------
+    // 16 puntos: 14 activos con su cápsula, Parque Almagro inactivo (con cápsula publicada)
+    // y Palacio Matte sin cápsula (no se puede activar). Así se ven los tres estados del administrador (RN-27).
+    // Fuente: https://mapcarta.com/37333438
+<span class="fc" id="L376">    val PUNTO_LA_MONEDA = PuntoInteres(</span>
+<span class="fc" id="L377">        id = &quot;4e2a401d-572c-52e2-a9d5-bb847e2fedf5&quot;,</span>
+<span class="fc" id="L378">        nombre = &quot;Palacio de La Moneda&quot;,</span>
+<span class="fc" id="L379">        descripcion = &quot;Sede de la Presidencia de la República de Chile.&quot;,</span>
+<span class="fc" id="L380">        tipo = TipoPuntoInteres.AIPC,</span>
+<span class="fc" id="L381">        ubicacion = Ubicacion(latitud = -33.44294, longitud = -70.65388, altitud = 537.0),</span>
+<span class="fc" id="L382">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L383">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Palacio_de_La_Moneda&quot;,</span>
+<span class="fc" id="L384">        codigoQr = &quot;TRISKEL-PI-001&quot;,</span>
+<span class="fc" id="L385">        capsulaId = CAPSULA_LA_MONEDA.id,</span>
+<span class="fc" id="L386">        activo = true,</span>
+<span class="fc" id="L387">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/N1297763053  · altitud aprox.
+<span class="fc" id="L390">    val PUNTO_PRECOLOMBINO = PuntoInteres(</span>
+<span class="fc" id="L391">        id = &quot;83d6034b-21d0-5ec9-a45a-54d2da0df299&quot;,</span>
+<span class="fc" id="L392">        nombre = &quot;Museo Chileno de Arte Precolombino&quot;,</span>
+<span class="fc" id="L393">        descripcion = &quot;Museo dedicado al arte de los pueblos originarios de América.&quot;,</span>
+<span class="fc" id="L394">        tipo = TipoPuntoInteres.MONUMENTO,</span>
+<span class="fc" id="L395">        ubicacion = Ubicacion(latitud = -33.439025, longitud = -70.652195, altitud = 545.0),</span>
+<span class="fc" id="L396">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L397">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Museo_Chileno_de_Arte_Precolombino&quot;,</span>
+<span class="fc" id="L398">        codigoQr = &quot;TRISKEL-PI-002&quot;,</span>
+<span class="fc" id="L399">        capsulaId = CAPSULA_PRECOLOMBINO.id,</span>
+<span class="fc" id="L400">        activo = true,</span>
+<span class="fc" id="L401">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/26953352
+<span class="fc" id="L404">    val PUNTO_BELLAS_ARTES = PuntoInteres(</span>
+<span class="fc" id="L405">        id = &quot;379bbd72-0e1c-5c6f-9430-69a82c77ab95&quot;,</span>
+<span class="fc" id="L406">        nombre = &quot;Museo Nacional de Bellas Artes&quot;,</span>
+<span class="fc" id="L407">        descripcion = &quot;Museo de arte ubicado en el Parque Forestal.&quot;,</span>
+<span class="fc" id="L408">        tipo = TipoPuntoInteres.MONUMENTO,</span>
+<span class="fc" id="L409">        ubicacion = Ubicacion(latitud = -33.43534, longitud = -70.64358, altitud = 584.0),</span>
+<span class="fc" id="L410">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L411">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Museo_Nacional_de_Bellas_Artes_(Chile)&quot;,</span>
+<span class="fc" id="L412">        codigoQr = &quot;TRISKEL-PI-003&quot;,</span>
+<span class="fc" id="L413">        capsulaId = CAPSULA_BELLAS_ARTES.id,</span>
+<span class="fc" id="L414">        activo = true,</span>
+<span class="fc" id="L415">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/37333118
+<span class="fc" id="L418">    val PUNTO_CATEDRAL = PuntoInteres(</span>
+<span class="fc" id="L419">        id = &quot;8dc9be32-5a90-56a6-9961-b59ecc59cb7e&quot;,</span>
+<span class="fc" id="L420">        nombre = &quot;Catedral Metropolitana de Santiago&quot;,</span>
+<span class="fc" id="L421">        descripcion = &quot;Catedral de Santiago, frente a la Plaza de Armas.&quot;,</span>
+<span class="fc" id="L422">        tipo = TipoPuntoInteres.AR,</span>
+<span class="fc" id="L423">        ubicacion = Ubicacion(latitud = -33.43761, longitud = -70.65141, altitud = 544.0),</span>
+<span class="fc" id="L424">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L425">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Catedral_Metropolitana_de_Santiago&quot;,</span>
+<span class="fc" id="L426">        codigoQr = &quot;TRISKEL-PI-004&quot;,</span>
+<span class="fc" id="L427">        capsulaId = CAPSULA_CATEDRAL.id,</span>
+<span class="fc" id="L428">        activo = true,</span>
+<span class="fc" id="L429">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/28447634
+<span class="pc" id="L432">    val PUNTO_PLAZA_ARMAS = PuntoInteres(</span>
+<span class="fc" id="L433">        id = &quot;8d67461c-2118-56f3-8469-7296bd95fe73&quot;,</span>
+<span class="fc" id="L434">        nombre = &quot;Plaza de Armas&quot;,</span>
+<span class="fc" id="L435">        descripcion = &quot;Plaza fundacional de la ciudad de Santiago.&quot;,</span>
+<span class="fc" id="L436">        tipo = TipoPuntoInteres.ZCH,</span>
+<span class="fc" id="L437">        ubicacion = Ubicacion(latitud = -33.43728, longitud = -70.65029, altitud = 574.0),</span>
+<span class="fc" id="L438">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L439">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Plaza_de_Armas_de_Santiago&quot;,</span>
+<span class="fc" id="L440">        codigoQr = &quot;TRISKEL-PI-005&quot;,</span>
+<span class="fc" id="L441">        capsulaId = CAPSULA_PLAZA_ARMAS.id,</span>
+<span class="fc" id="L442">        activo = true,</span>
+<span class="fc" id="L443">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/es/W24964188  · altitud aprox.
+<span class="fc" id="L446">    val PUNTO_MERCADO_CENTRAL = PuntoInteres(</span>
+<span class="fc" id="L447">        id = &quot;003b6f58-c9b2-52dd-b71c-8b5de5f14395&quot;,</span>
+<span class="fc" id="L448">        nombre = &quot;Mercado Central de Santiago&quot;,</span>
+<span class="fc" id="L449">        descripcion = &quot;Mercado con estructura de fierro, junto al río Mapocho.&quot;,</span>
+<span class="fc" id="L450">        tipo = TipoPuntoInteres.MONUMENTO,</span>
+<span class="fc" id="L451">        ubicacion = Ubicacion(latitud = -33.433777, longitud = -70.651039, altitud = 535.0),</span>
+<span class="fc" id="L452">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L453">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Mercado_Central_de_Santiago&quot;,</span>
+<span class="fc" id="L454">        codigoQr = &quot;TRISKEL-PI-006&quot;,</span>
+<span class="fc" id="L455">        capsulaId = CAPSULA_MERCADO_CENTRAL.id,</span>
+<span class="fc" id="L456">        activo = true,</span>
+<span class="fc" id="L457">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W23321628
+<span class="fc" id="L460">    val PUNTO_SANTA_LUCIA = PuntoInteres(</span>
+<span class="fc" id="L461">        id = &quot;73b78b30-310d-597d-8e75-281819f6d7d7&quot;,</span>
+<span class="fc" id="L462">        nombre = &quot;Cerro Santa Lucía&quot;,</span>
+<span class="fc" id="L463">        descripcion = null,</span>
+<span class="fc" id="L464">        tipo = TipoPuntoInteres.MONUMENTO,</span>
+<span class="fc" id="L465">        ubicacion = Ubicacion(latitud = -33.44001, longitud = -70.64332, altitud = 629.0),</span>
+<span class="fc" id="L466">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L467">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Cerro_Santa_Lucía&quot;,</span>
+<span class="fc" id="L468">        codigoQr = &quot;TRISKEL-PI-007&quot;,</span>
+<span class="fc" id="L469">        capsulaId = CAPSULA_SANTA_LUCIA.id,</span>
+<span class="fc" id="L470">        activo = true,</span>
+<span class="fc" id="L471">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W112317702  · altitud aprox.
+<span class="pc" id="L474">    val PUNTO_TEATRO_MUNICIPAL = PuntoInteres(</span>
+<span class="fc" id="L475">        id = &quot;159b6b8d-0d92-58bf-a67f-dd52a16657c8&quot;,</span>
+<span class="fc" id="L476">        nombre = &quot;Teatro Municipal de Santiago&quot;,</span>
+<span class="fc" id="L477">        descripcion = &quot;Teatro de ópera, ballet y conciertos en el centro de Santiago.&quot;,</span>
+<span class="fc" id="L478">        tipo = TipoPuntoInteres.MONUMENTO,</span>
+<span class="fc" id="L479">        ubicacion = Ubicacion(latitud = -33.4411, longitud = -70.64756, altitud = 560.0),</span>
+<span class="fc" id="L480">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L481">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Teatro_Municipal_de_Santiago&quot;,</span>
+<span class="fc" id="L482">        codigoQr = &quot;TRISKEL-PI-008&quot;,</span>
+<span class="fc" id="L483">        capsulaId = CAPSULA_TEATRO_MUNICIPAL.id,</span>
+<span class="fc" id="L484">        activo = true,</span>
+<span class="fc" id="L485">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W41691117  · altitud aprox.
+<span class="pc" id="L488">    val PUNTO_SACRAMENTINOS = PuntoInteres(</span>
+<span class="fc" id="L489">        id = &quot;d1d0bc0a-7b9b-55f0-80a6-bd11aa9d6fb9&quot;,</span>
+<span class="fc" id="L490">        nombre = &quot;Basílica de los Sacramentinos&quot;,</span>
+<span class="fc" id="L491">        descripcion = null,</span>
+<span class="fc" id="L492">        tipo = TipoPuntoInteres.AR,</span>
+<span class="fc" id="L493">        ubicacion = Ubicacion(latitud = -33.451344, longitud = -70.649306, altitud = 555.0),</span>
+<span class="fc" id="L494">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L495">        descubreMasUrl = null,</span>
+<span class="fc" id="L496">        codigoQr = &quot;TRISKEL-PI-009&quot;,</span>
+<span class="fc" id="L497">        capsulaId = CAPSULA_SACRAMENTINOS.id,</span>
+<span class="fc" id="L498">        activo = true,</span>
+<span class="fc" id="L499">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W24964200  · altitud aprox.
+<span class="pc" id="L502">    val PUNTO_ESTACION_MAPOCHO = PuntoInteres(</span>
+<span class="fc" id="L503">        id = &quot;d3463398-0481-567d-ae94-3e7697a5320a&quot;,</span>
+<span class="fc" id="L504">        nombre = &quot;Estación Mapocho&quot;,</span>
+<span class="fc" id="L505">        descripcion = &quot;Antigua estación de trenes, hoy centro cultural.&quot;,</span>
+<span class="fc" id="L506">        tipo = TipoPuntoInteres.AIME,</span>
+<span class="fc" id="L507">        ubicacion = Ubicacion(latitud = -33.43223, longitud = -70.65458, altitud = 530.0),</span>
+<span class="fc" id="L508">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L509">        descubreMasUrl = null,</span>
+<span class="fc" id="L510">        codigoQr = &quot;TRISKEL-PI-010&quot;,</span>
+<span class="fc" id="L511">        capsulaId = CAPSULA_ESTACION_MAPOCHO.id,</span>
+<span class="fc" id="L512">        activo = true,</span>
+<span class="fc" id="L513">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W180191376  · altitud aprox.
+<span class="pc" id="L516">    val PUNTO_PALACIO_COUSINO = PuntoInteres(</span>
+<span class="fc" id="L517">        id = &quot;f8c23cf9-a61c-52b0-a7b6-b1b58b4d7ebb&quot;,</span>
+<span class="fc" id="L518">        nombre = &quot;Palacio Cousiño&quot;,</span>
+<span class="fc" id="L519">        descripcion = &quot;Palacio residencial en calle Dieciocho.&quot;,</span>
+<span class="fc" id="L520">        tipo = TipoPuntoInteres.ARYP,</span>
+<span class="fc" id="L521">        ubicacion = Ubicacion(latitud = -33.45217, longitud = -70.65663, altitud = 545.0),</span>
+<span class="fc" id="L522">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L523">        descubreMasUrl = &quot;https://es.wikipedia.org/wiki/Palacio_Cousiño&quot;,</span>
+<span class="fc" id="L524">        codigoQr = &quot;TRISKEL-PI-011&quot;,</span>
+<span class="fc" id="L525">        capsulaId = CAPSULA_PALACIO_COUSINO.id,</span>
+<span class="fc" id="L526">        activo = true,</span>
+<span class="fc" id="L527">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W208401630  · altitud aprox.
+<span class="pc" id="L530">    val PUNTO_CORAZON_MARIA = PuntoInteres(</span>
+<span class="fc" id="L531">        id = &quot;c42b2d96-e2d0-59b6-92a4-5bd389908afc&quot;,</span>
+<span class="fc" id="L532">        nombre = &quot;Basílica del Corazón de María&quot;,</span>
+<span class="fc" id="L533">        descripcion = null,</span>
+<span class="fc" id="L534">        tipo = TipoPuntoInteres.AR,</span>
+<span class="fc" id="L535">        ubicacion = Ubicacion(latitud = -33.455394, longitud = -70.650908, altitud = 545.0),</span>
+<span class="fc" id="L536">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L537">        descubreMasUrl = null,</span>
+<span class="fc" id="L538">        codigoQr = &quot;TRISKEL-PI-012&quot;,</span>
+<span class="fc" id="L539">        capsulaId = CAPSULA_CORAZON_MARIA.id,</span>
+<span class="fc" id="L540">        activo = true,</span>
+<span class="fc" id="L541">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/W895887128  · altitud aprox.
+<span class="pc" id="L544">    val PUNTO_MUSEO_MERCED = PuntoInteres(</span>
+<span class="fc" id="L545">        id = &quot;59ea0d4f-e82f-52ce-8d5f-6b01c2440683&quot;,</span>
+<span class="fc" id="L546">        nombre = &quot;Museo de la Merced&quot;,</span>
+<span class="fc" id="L547">        descripcion = null,</span>
+<span class="fc" id="L548">        tipo = TipoPuntoInteres.MONUMENTO,</span>
+<span class="fc" id="L549">        ubicacion = Ubicacion(latitud = -33.43854, longitud = -70.64682, altitud = 548.0),</span>
+<span class="fc" id="L550">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L551">        descubreMasUrl = null,</span>
+<span class="fc" id="L552">        codigoQr = &quot;TRISKEL-PI-013&quot;,</span>
+<span class="fc" id="L553">        capsulaId = CAPSULA_MUSEO_MERCED.id,</span>
+<span class="fc" id="L554">        activo = true,</span>
+<span class="fc" id="L555">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/37333138
+<span class="fc" id="L558">    val PUNTO_PARQUE_ALMAGRO = PuntoInteres(</span>
+<span class="fc" id="L559">        id = &quot;0a356dea-e933-5967-8aee-4a4c2b7789b8&quot;,</span>
+<span class="fc" id="L560">        nombre = &quot;Parque Almagro&quot;,</span>
+<span class="fc" id="L561">        descripcion = null,</span>
+<span class="fc" id="L562">        tipo = TipoPuntoInteres.ZCH,</span>
+<span class="fc" id="L563">        ubicacion = Ubicacion(latitud = -33.45202, longitud = -70.65363, altitud = 526.0),</span>
+<span class="fc" id="L564">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L565">        descubreMasUrl = null,</span>
+<span class="fc" id="L566">        codigoQr = &quot;TRISKEL-PI-014&quot;,</span>
+<span class="fc" id="L567">        capsulaId = CAPSULA_PARQUE_ALMAGRO.id,</span>
+<span class="fc" id="L568">        activo = false,</span>
+<span class="fc" id="L569">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Fuente: https://mapcarta.com/es/W448519539  · altitud aprox.
+<span class="fc" id="L572">    val PUNTO_PALACIO_MATTE = PuntoInteres(</span>
+<span class="fc" id="L573">        id = &quot;f7be64ee-14f8-5e9a-b3e9-3ba3f8426d41&quot;,</span>
+<span class="fc" id="L574">        nombre = &quot;Palacio Matte&quot;,</span>
+<span class="fc" id="L575">        descripcion = null,</span>
+<span class="fc" id="L576">        tipo = TipoPuntoInteres.ARYP,</span>
+<span class="fc" id="L577">        ubicacion = Ubicacion(latitud = -33.43878, longitud = -70.65701, altitud = 544.0),</span>
+<span class="fc" id="L578">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L579">        descubreMasUrl = null,</span>
+<span class="fc" id="L580">        codigoQr = &quot;TRISKEL-PI-015&quot;,</span>
+<span class="fc" id="L581">        capsulaId = null,</span>
+<span class="fc" id="L582">        activo = false,</span>
+<span class="fc" id="L583">        actualizadoEn = FECHA_BASE,</span>
+    )
+    // Rescatado de la rama prueba (commit 89cdc2f) con un QR nuevo: el de esa rama chocaba con Parque Almagro
+<span class="fc" id="L586">    val PUNTO_PADRE_ALONSO_OVALLE = PuntoInteres(</span>
+<span class="fc" id="L587">        id = &quot;f7be64ee-14f8-5e9a-b1e9-3ba3f8426d41&quot;,</span>
+<span class="fc" id="L588">        nombre = &quot;Padre Alonso de Ovalle&quot;,</span>
+<span class="fc" id="L589">        descripcion = null,</span>
+<span class="fc" id="L590">        tipo = TipoPuntoInteres.ARYP,</span>
+<span class="fc" id="L591">        ubicacion = Ubicacion(latitud = -33.44699124944042, longitud = -70.65788550858184, altitud = 544.0),</span>
+<span class="fc" id="L592">        imagenUri = IMAGEN_PRUEBA,</span>
+<span class="fc" id="L593">        descubreMasUrl = null,</span>
+<span class="fc" id="L594">        codigoQr = &quot;TRISKEL-PI-016&quot;,</span>
+<span class="fc" id="L595">        capsulaId = CAPSULA_PADRE_ALONSO_OVALLE.id,</span>
+<span class="fc" id="L596">        activo = true,</span>
+<span class="fc" id="L597">        actualizadoEn = FECHA_BASE,</span>
+    )
+<span class="fc" id="L599">    val puntos: List&lt;PuntoInteres&gt; = listOf(</span>
+<span class="fc" id="L600">        PUNTO_LA_MONEDA,</span>
+<span class="fc" id="L601">        PUNTO_PRECOLOMBINO,</span>
+<span class="fc" id="L602">        PUNTO_BELLAS_ARTES,</span>
+<span class="fc" id="L603">        PUNTO_CATEDRAL,</span>
+<span class="fc" id="L604">        PUNTO_PLAZA_ARMAS,</span>
+<span class="fc" id="L605">        PUNTO_MERCADO_CENTRAL,</span>
+<span class="fc" id="L606">        PUNTO_SANTA_LUCIA,</span>
+<span class="fc" id="L607">        PUNTO_TEATRO_MUNICIPAL,</span>
+<span class="fc" id="L608">        PUNTO_SACRAMENTINOS,</span>
+<span class="fc" id="L609">        PUNTO_ESTACION_MAPOCHO,</span>
+<span class="fc" id="L610">        PUNTO_PALACIO_COUSINO,</span>
+<span class="fc" id="L611">        PUNTO_CORAZON_MARIA,</span>
+<span class="fc" id="L612">        PUNTO_MUSEO_MERCED,</span>
+<span class="fc" id="L613">        PUNTO_PADRE_ALONSO_OVALLE,</span>
+<span class="fc" id="L614">        PUNTO_PARQUE_ALMAGRO,</span>
+<span class="fc" id="L615">        PUNTO_PALACIO_MATTE,</span>
+    )
+
+    // ---------- Preferencias ----------
+    // Solo se escribe lo que no es el valor por defecto. nivelMaximoAlcanzado es el nivel de cada uno:
+    // así no aparece &quot;¡Subiste de nivel!&quot; la primera vez que entran (RN-34)
+<span class="fc" id="L621">    val preferencias: List&lt;Preferencias&gt; = listOf(</span>
+<span class="fc" id="L622">        Preferencias(usuarioId = USUARIO_NUEVA.id),</span>
+<span class="fc" id="L623">        Preferencias(usuarioId = USUARIO_EXPLORADOR.id, nivelMaximoAlcanzado = 2),</span>
+<span class="fc" id="L624">        Preferencias(usuarioId = USUARIO_CAMILA.id, notifNuevasCapsulas = true, nivelMaximoAlcanzado = 3),</span>
+<span class="fc" id="L625">        Preferencias(usuarioId = USUARIO_TOMAS.id, temaNoche = true, nivelMaximoAlcanzado = 4),</span>
+<span class="fc" id="L626">        Preferencias(usuarioId = USUARIO_CONTENIDO.id, nivelMaximoAlcanzado = 5),</span>
+<span class="fc" id="L627">        Preferencias(usuarioId = USUARIO_GUARDIAN.id, nivelMaximoAlcanzado = 6),</span>
+<span class="fc" id="L628">        Preferencias(usuarioId = USUARIO_SABIO.id, nivelMaximoAlcanzado = 7),</span>
+<span class="fc" id="L629">        Preferencias(usuarioId = USUARIO_MAESTRO.id, nivelMaximoAlcanzado = 8),</span>
+<span class="fc" id="L630">        Preferencias(usuarioId = USUARIO_ADMIN.id),</span>
+<span class="fc" id="L631">        Preferencias(usuarioId = USUARIO_PENDIENTE.id),</span>
+    )
+
+    // ---------- Ubicaciones fijas para la versión Fake del GPS ----------
+    /** A 35.0 m de La Moneda: el escaneo se acepta. */
+<span class="fc" id="L636">    val UBICACION_CERCA_LA_MONEDA = Ubicacion(latitud = -33.442626, longitud = -70.65388, altitud = 537.0)</span>
+    /** A 99,0 m de La Moneda: justo dentro del radio de 100 m. */
+<span class="fc" id="L638">    val UBICACION_BORDE_DENTRO = Ubicacion(latitud = -33.44205, longitud = -70.65388, altitud = 537.0)</span>
+    /** A 101,2 m de La Moneda: justo fuera del radio, el escaneo se rechaza. */
+<span class="fc" id="L640">    val UBICACION_BORDE_FUERA = Ubicacion(latitud = -33.44203, longitud = -70.65388, altitud = 537.0)</span>
+    /** En la Plaza de Armas, a 712 m de La Moneda: lejos para escanear La Moneda. */
+<span class="fc" id="L642">    val UBICACION_PLAZA_DE_ARMAS = Ubicacion(latitud = -33.43728, longitud = -70.65029, altitud = 574.0)</span>
+    /** A unos 300 m de la Catedral: el servidor simulado rechaza un escaneo hecho desde aquí (EXC-08). */
+<span class="fc" id="L644">    val UBICACION_LEJOS_CATEDRAL = Ubicacion(latitud = -33.43491, longitud = -70.65141, altitud = 544.0)</span>
+
+    // ---------- Progreso y comentarios ----------
+    // Van al final porque usan los puntos, los usuarios y las ubicaciones de arriba: en un object,
+    // las propiedades se crean en orden, y una que aún no se crea vale null.
+    // Las fechas son relativas al momento en que se abre la app, para que &quot;recién descubierto&quot;
+    // (menos de un día) se vea siempre.
+    private const val UNA_HORA_MS = 60L * 60L * 1000L
+<span class="fc" id="L652">    private val AHORA = System.currentTimeMillis()</span>
+
+    // Una fila de progreso de prueba: el QR siempre está escaneado (10); cápsula (50) y selfie (20) según se pida.
+    // El id sale del usuario y el punto, así queda fijo sin escribirlo a mano.
+    // SIM-03: casi todas ya las confirmó el servidor (sincronizado = true); la que no, se revisa al entrar
+<span class="fc" id="L657">    private fun progresoDePrueba(</span>
+        usuario: Usuario,
+        punto: PuntoInteres,
+        haceHoras: Long,
+<span class="fc" id="L661">        capsula: Boolean = false,</span>
+<span class="fc" id="L662">        selfie: Boolean = false,</span>
+<span class="fc" id="L663">        dondeEscaneo: Ubicacion = punto.ubicacion,</span>
+<span class="fc" id="L664">        id: String = UUID.nameUUIDFromBytes(&quot;progreso:${usuario.id}:${punto.id}&quot;.toByteArray()).toString(),</span>
+<span class="fc" id="L665">        sincronizado: Boolean = true,</span>
+    ): ProgresoPunto {
+<span class="fc" id="L667">        val escaneadoEn = AHORA - haceHoras * UNA_HORA_MS</span>
+<span class="fc" id="L668">        return ProgresoPunto(</span>
+<span class="fc" id="L669">            id = id,</span>
+<span class="fc" id="L670">            usuarioId = usuario.id,</span>
+<span class="fc" id="L671">            puntoId = punto.id,</span>
+<span class="fc" id="L672">            escaneadoEn = escaneadoEn,</span>
+<span class="fc" id="L673">            escaneoUbicacion = dondeEscaneo,</span>
+<span class="fc bfc" id="L674" title="All 2 branches covered.">            capsulaVistaEn = if (capsula) escaneadoEn + UNA_HORA_MS / 2 else null,</span>
+<span class="fc bfc" id="L675" title="All 2 branches covered.">            puntosCapsula = if (capsula) PUNTOS_CAPSULA else 0,</span>
+<span class="fc bfc" id="L676" title="All 2 branches covered.">            selfieUri = if (selfie) IMAGEN_PRUEBA else null,</span>
+<span class="fc bfc" id="L677" title="All 2 branches covered.">            selfieEn = if (selfie) escaneadoEn + UNA_HORA_MS else null,</span>
+<span class="fc bfc" id="L678" title="All 2 branches covered.">            puntosSelfie = if (selfie) PUNTOS_SELFIE else 0,</span>
+<span class="fc" id="L679">            sincronizado = sincronizado,</span>
+        )
+    }
+
+    private fun completados(usuario: Usuario, vararg puntos: PuntoInteres): List&lt;ProgresoPunto&gt; =
+<span class="fc" id="L684">        puntos.mapIndexed { i, punto -&gt; progresoDePrueba(usuario, punto, haceHoras = 24L * (i + 2), capsula = true, selfie = true) }</span>
+
+    // Cada usuario queda dentro del rango de puntos de su nivel (RN-31): 0, 35, 105, 210, 350, 525, 735 y 980.
+    // Padre Alonso de Ovalle no lo tiene nadie, para poder escanearlo en la demostración
+<span class="fc" id="L688">    val progreso: List&lt;ProgresoPunto&gt; = buildList {</span>
+        // explorador_demo (nivel 2): 10 + 60 = 70
+<span class="fc" id="L690">        add(progresoDePrueba(USUARIO_EXPLORADOR, PUNTO_PLAZA_ARMAS, haceHoras = 30))</span>
+        // EXC-08 y EXC-12: la Catedral se guardó sin conexión a 300 m y falta sincronizarla. Al entrar con
+        // explorador_demo el servidor simulado la rechaza: quedan 10 puntos, baja al nivel 1 y conserva su tema
+<span class="fc" id="L693">        add(progresoDePrueba(USUARIO_EXPLORADOR, PUNTO_CATEDRAL, haceHoras = 5, capsula = true,</span>
+<span class="fc" id="L694">            dondeEscaneo = UBICACION_LEJOS_CATEDRAL, sincronizado = false))</span>
+        // camila_explora (nivel 3): un lugar de cada estado de Mis lugares; 10 + 10 + 60 + 80 = 160
+        // La Moneda: recién descubierto, con la cápsula sin ver (para probar el reproductor bloqueado)
+<span class="fc" id="L697">        add(progresoDePrueba(USUARIO_CAMILA, PUNTO_LA_MONEDA, haceHoras = 2, dondeEscaneo = UBICACION_CERCA_LA_MONEDA, id = &quot;13f69bdf-7d25-5822-8434-5546bde7784a&quot;))</span>
+        // Catedral: escaneada hace 3 días, falta la cápsula
+<span class="fc" id="L699">        add(progresoDePrueba(USUARIO_CAMILA, PUNTO_CATEDRAL, haceHoras = 72, id = &quot;3a933908-1a05-5928-989a-b4d2d677070d&quot;))</span>
+        // Bellas Artes: falta la selfie
+<span class="fc" id="L701">        add(progresoDePrueba(USUARIO_CAMILA, PUNTO_BELLAS_ARTES, haceHoras = 50, capsula = true))</span>
+        // Precolombino: completado, 80 de 80
+<span class="fc" id="L703">        add(progresoDePrueba(USUARIO_CAMILA, PUNTO_PRECOLOMBINO, haceHoras = 120, capsula = true, selfie = true, id = &quot;d829bc4e-2691-5751-b95d-9531b295291d&quot;))</span>
+        // tomas_ruta (nivel 4): 80 + 80 + 60 = 220
+<span class="fc" id="L705">        add(progresoDePrueba(USUARIO_TOMAS, PUNTO_PLAZA_ARMAS, haceHoras = 48, capsula = true, selfie = true, dondeEscaneo = UBICACION_PLAZA_DE_ARMAS, id = &quot;514157e8-5cf0-54fe-b846-3fdbd2976b4a&quot;))</span>
+<span class="fc" id="L706">        add(progresoDePrueba(USUARIO_TOMAS, PUNTO_PRECOLOMBINO, haceHoras = 31, capsula = true, selfie = true))</span>
+<span class="fc" id="L707">        add(progresoDePrueba(USUARIO_TOMAS, PUNTO_LA_MONEDA, haceHoras = 51, capsula = true))</span>
+        // contenido_ia (nivel 5): 5 completados = 400
+<span class="fc" id="L709">        addAll(completados(USUARIO_CONTENIDO, PUNTO_BELLAS_ARTES, PUNTO_SANTA_LUCIA, PUNTO_TEATRO_MUNICIPAL, PUNTO_MUSEO_MERCED, PUNTO_ESTACION_MAPOCHO))</span>
+        // guardian_demo (nivel 6): 7 completados = 560
+<span class="fc" id="L711">        addAll(completados(USUARIO_GUARDIAN, PUNTO_LA_MONEDA, PUNTO_PRECOLOMBINO, PUNTO_BELLAS_ARTES, PUNTO_CATEDRAL,</span>
+<span class="fc" id="L712">            PUNTO_PLAZA_ARMAS, PUNTO_MERCADO_CENTRAL, PUNTO_SANTA_LUCIA))</span>
+        // sabio_demo (nivel 7): 10 completados = 800
+<span class="fc" id="L714">        addAll(completados(USUARIO_SABIO, PUNTO_LA_MONEDA, PUNTO_PRECOLOMBINO, PUNTO_BELLAS_ARTES, PUNTO_CATEDRAL,</span>
+<span class="fc" id="L715">            PUNTO_PLAZA_ARMAS, PUNTO_MERCADO_CENTRAL, PUNTO_SANTA_LUCIA, PUNTO_TEATRO_MUNICIPAL, PUNTO_SACRAMENTINOS,</span>
+<span class="fc" id="L716">            PUNTO_ESTACION_MAPOCHO))</span>
+        // maestro_demo (nivel 8): 13 completados = 1040
+<span class="fc" id="L718">        addAll(completados(USUARIO_MAESTRO, PUNTO_LA_MONEDA, PUNTO_PRECOLOMBINO, PUNTO_BELLAS_ARTES, PUNTO_CATEDRAL,</span>
+<span class="fc" id="L719">            PUNTO_PLAZA_ARMAS, PUNTO_MERCADO_CENTRAL, PUNTO_SANTA_LUCIA, PUNTO_TEATRO_MUNICIPAL, PUNTO_SACRAMENTINOS,</span>
+<span class="fc" id="L720">            PUNTO_ESTACION_MAPOCHO, PUNTO_PALACIO_COUSINO, PUNTO_CORAZON_MARIA, PUNTO_MUSEO_MERCED))</span>
+<span class="fc" id="L721">    }</span>
+
+<span class="fc" id="L723">    val comentarios: List&lt;Comentario&gt; = listOf(</span>
+<span class="fc" id="L724">        Comentario(</span>
+<span class="fc" id="L725">            id = &quot;dfbc2f95-b730-5414-97a5-b986de8307c7&quot;,</span>
+<span class="fc" id="L726">            usuarioId = USUARIO_CAMILA.id,</span>
+<span class="fc" id="L727">            puntoId = PUNTO_PRECOLOMBINO.id,</span>
+<span class="fc" id="L728">            texto = &quot;El video explica muy bien cómo aprende una máquina. Lo vería de nuevo.&quot;,</span>
+<span class="fc" id="L729">            creadoEn = AHORA - 118 * UNA_HORA_MS,</span>
+<span class="fc" id="L730">            sincronizado = true,</span>
+        ),
+<span class="fc" id="L732">        Comentario(</span>
+<span class="fc" id="L733">            id = &quot;f6fcc412-cc6c-56fd-ad0c-160c1bce4ff5&quot;,</span>
+<span class="fc" id="L734">            usuarioId = USUARIO_TOMAS.id,</span>
+<span class="fc" id="L735">            puntoId = PUNTO_PRECOLOMBINO.id,</span>
+<span class="fc" id="L736">            texto = &quot;Vine con mi curso y la cerámica nos encantó.&quot;,</span>
+<span class="fc" id="L737">            creadoEn = AHORA - 30 * UNA_HORA_MS,</span>
+<span class="fc" id="L738">            sincronizado = true,</span>
+        ),
+<span class="fc" id="L740">        Comentario(</span>
+<span class="fc" id="L741">            id = &quot;fc7bcb4f-226f-5ff6-9a11-1d4cd134f4c5&quot;,</span>
+<span class="fc" id="L742">            usuarioId = USUARIO_TOMAS.id,</span>
+<span class="fc" id="L743">            puntoId = PUNTO_LA_MONEDA.id,</span>
+<span class="fc" id="L744">            texto = &quot;Recomiendo llegar temprano para ver el cambio de guardia.&quot;,</span>
+<span class="fc" id="L745">            creadoEn = AHORA - 50 * UNA_HORA_MS,</span>
+<span class="fc" id="L746">            sincronizado = true,</span>
+        ),
+    )
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

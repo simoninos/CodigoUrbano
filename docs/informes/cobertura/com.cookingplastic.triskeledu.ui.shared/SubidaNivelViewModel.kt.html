@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SubidaNivelViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.shared</a> &gt; <span class="el_source">SubidaNivelViewModel.kt</span></div><h1>SubidaNivelViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.shared
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.nivel.ControlNivel
+import com.cookingplastic.triskeledu.data.nivel.SubidaNivel
+import com.cookingplastic.triskeledu.domain.repository.PreferenciasRepository
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+//P25: vive sobre toda la app (AppScaffold), así el diálogo aparece encima de la pantalla en que se sumaron los puntos
+<span class="fc" id="L17">class SubidaNivelViewModel(</span>
+<span class="fc" id="L18">    private val controlNivel: ControlNivel,</span>
+<span class="fc" id="L19">    private val preferenciasRepository: PreferenciasRepository</span>
+<span class="fc" id="L20">) : ViewModel() {</span>
+
+    //null = no hay diálogo
+<span class="fc" id="L23">    val subida: StateFlow&lt;SubidaNivel?&gt; = controlNivel.subida</span>
+
+    fun onEvent(evento: SubidaNivelUiEvent) {
+<span class="fc" id="L26">        when (evento) {</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            SubidaNivelUiEvent.OnUsarTema -&gt; usarTema()</span>
+<span class="fc" id="L28">            SubidaNivelUiEvent.OnSeguirExplorando -&gt; controlNivel.subidaVista()</span>
+        }
+<span class="fc" id="L30">    }</span>
+
+    //LVL-02 y EXC-14: el tema se guarda y TemaDiaNoche lo aplica en toda la app al instante
+    private fun usarTema() {
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        val tema = subida.value?.tema</span>
+<span class="fc" id="L35">        controlNivel.subidaVista()</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (tema == null) return</span>
+<span class="fc" id="L37">        viewModelScope.launch {</span>
+<span class="fc" id="L38">            try {</span>
+                //se leen las preferencias recién guardadas para no pisar nivelMaximoAlcanzado
+<span class="fc" id="L40">                val actuales = preferenciasRepository.preferencias().first()</span>
+<span class="fc" id="L41">                preferenciasRepository.guardar(actuales.copy(tema = tema))</span>
+<span class="nc" id="L42">            } catch (e: Exception) {</span>
+                //si no se pudo guardar, el tema se puede elegir después en Configuración
+            }
+<span class="fc" id="L45">        }</span>
+<span class="fc" id="L46">    }</span>
+
+    companion object {
+<span class="pc" id="L49">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L50">            initializer {</span>
+<span class="nc" id="L51">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L52">                SubidaNivelViewModel(app.container.controlNivel, app.container.preferenciasRepository)</span>
+            }
+<span class="fc" id="L54">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UsuariosConBackend.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">UsuariosConBackend.kt</span></div><h1>UsuariosConBackend.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import com.cookingplastic.triskeledu.data.local.dao.UsuarioDao
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.model.Sesion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.data.security.HashContrasena
+import com.cookingplastic.triskeledu.data.security.ClaveDispositivo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+//BKD-02: registro e inicio de sesión contra ms-usuarios. Envuelve al repositorio de Room (mismo patrón que
+//PuntosConAvisos): el servidor decide si la cuenta existe y firma el token; Room guarda una copia del usuario y la
+//sesión con su token, para que la app siga funcionando sin conexión (offline-first).
+//El resto de las operaciones (perfil, solicitudes locales) siguen yendo a Room
+<span class="fc" id="L18">class UsuariosConBackend(</span>
+<span class="fc" id="L19">    private val local: UsuarioRepository,</span>
+<span class="fc" id="L20">    private val dao: UsuarioDao,</span>
+<span class="fc" id="L21">    private val api: BackendApi,</span>
+<span class="fc" id="L22">    private val nuevoId: () -&gt; String = { UUID.randomUUID().toString() },</span>
+    //SEG-05: crea la clave del teléfono para Key Attestation; null en las pruebas que no la usan
+<span class="fc" id="L24">    private val clave: ClaveDispositivo? = null</span>
+<span class="fc" id="L25">) : UsuarioRepository by local {</span>
+
+    //ms-usuarios revisa que el correo y el nombre estén libres (409 con el campo) y guarda la clave con BCrypt.
+    //Sin servidor no se crea la cuenta: si se creara solo en el teléfono, después no podría iniciar sesión en él
+<span class="fc" id="L29">    override suspend fun registrar(username: String, correo: String, clave: String, version: String, quiereSerCreador: Boolean): Usuario {</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        val sesion = llamar {</span>
+<span class="fc" id="L31">            api.registrar(RegistroDto(nuevoId(), username, correo, clave, aceptaTerminos = true, terminosVersion = version, quiereSerCreador = quiereSerCreador))</span>
+        }
+<span class="fc" id="L33">        return guardarCopia(sesion.usuario, clave)</span>
+    }
+
+    //401: correo o contraseña incorrectos (null, como antes). Cuenta en revisión: devuelve el usuario sin sesión (RN-29).
+    //Sin conexión (EXC-06): se entra con la copia de Room (cuentas de prueba o que ya entraron en este teléfono), sin
+    //token. Lo que exige servidor sigue bloqueado; para sincronizar hay que volver a iniciar sesión con conexión
+<span class="fc" id="L39">    override suspend fun iniciarSesion(correo: String, clave: String): Usuario? {</span>
+<span class="fc" id="L40">        val sesion = try {</span>
+<span class="fc" id="L41">            val (desafio, atestacion) = atestar()</span>
+<span class="fc" id="L42">            llamar { api.iniciarSesion(LoginDto(correo, clave, desafio, atestacion)) }</span>
+<span class="fc" id="L43">        } catch (e: ErrorBackend) {</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">            if (e.codigo == 401) return null</span>
+<span class="nc" id="L45">            throw e</span>
+<span class="fc" id="L46">        } catch (e: SinServidor) {</span>
+<span class="fc" id="L47">            return local.iniciarSesion(correo, clave)</span>
+        }
+<span class="fc" id="L49">        val usuario = guardarCopia(sesion.usuario, clave)</span>
+<span class="pc bpc" id="L50" title="2 of 6 branches missed.">        if (sesion.cuentaEnRevision || usuario.solicitudCreador == EstadoSolicitud.PENDIENTE || sesion.token == null) return usuario</span>
+<span class="fc" id="L51">        dao.guardarSesion(Sesion(usuarioId = usuario.id, token = sesion.token))</span>
+<span class="fc" id="L52">        return usuario</span>
+    }
+
+    //SEG-05: pide un desafío y crea la clave del teléfono atada a él. Si el servidor no da desafío (versión antigua)
+    //o el teléfono no puede crear la clave, se entra igual sin atestación; ms-progreso decide según INTEGRIDAD_MODO
+<span class="fc" id="L57">    private suspend fun atestar(): Pair&lt;String?, List&lt;String&gt;?&gt; {</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        val generador = clave ?: return null to null</span>
+<span class="fc" id="L59">        val desafio = try {</span>
+<span class="fc" id="L60">            llamar { api.desafio() }.desafio</span>
+<span class="fc" id="L61">        } catch (e: ErrorBackend) {</span>
+<span class="fc" id="L62">            return null to null</span>
+        }
+<span class="fc" id="L64">        val cadena = withContext(Dispatchers.Default) { generador.crear(desafio) }</span>
+<span class="fc" id="L65">        return desafio to cadena</span>
+    }
+
+    //la copia local guarda su propio hash (PBKDF2) de la contraseña, para el inicio de sesión sin conexión
+<span class="fc" id="L69">    private suspend fun guardarCopia(dto: UsuarioDto, clave: String): Usuario {</span>
+<span class="fc" id="L70">        val hash = withContext(Dispatchers.Default) { HashContrasena.hashear(clave) }</span>
+<span class="fc" id="L71">        val usuario = dto.aUsuario(hash.hash, hash.sal)</span>
+<span class="fc" id="L72">        dao.guardarUsuario(usuario)</span>
+<span class="fc" id="L73">        return usuario</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

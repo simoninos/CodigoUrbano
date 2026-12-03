@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RankingViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.ranking</a> &gt; <span class="el_source">RankingViewModel.kt</span></div><h1>RankingViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.ranking
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosProgreso
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.remoto.RankingServidor
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.model.puntosTotales
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+
+//P20 · Ranking (LUG-06): los usuarios del teléfono ordenados por puntos, este mes o desde siempre.
+//Se recalcula solo cuando alguien suma o pierde puntos
+<span class="fc" id="L31">class RankingViewModel(</span>
+<span class="fc" id="L32">    private val progresoRepository: ProgresoRepository,</span>
+<span class="fc" id="L33">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="pc" id="L34">    private val ahora: () -&gt; Long = System::currentTimeMillis,</span>
+<span class="pc" id="L35">    private val zona: ZoneId = ZoneId.systemDefault(),</span>
+    //LUG-06: con backend, el ranking de todos los usuarios lo da ms-progreso; null = solo los del teléfono
+<span class="fc" id="L37">    private val servidor: RankingServidor? = null</span>
+<span class="fc" id="L38">) : ViewModel() {</span>
+
+<span class="fc" id="L40">    private val _estado = MutableStateFlow(RankingUiState())</span>
+<span class="fc" id="L41">    val estado: StateFlow&lt;RankingUiState&gt; = _estado.asStateFlow()</span>
+
+<span class="fc" id="L43">    private val periodo = MutableStateFlow(PeriodoRanking.ESTE_MES)</span>
+
+    //lo último que respondió el servidor para cada periodo; mientras no responda (o sin conexión) se usa el de Room
+<span class="fc" id="L46">    private val delServidor = MutableStateFlow&lt;Map&lt;PeriodoRanking, Pair&lt;List&lt;FilaRanking&gt;, FilaRanking?&gt;&gt;&gt;(emptyMap())</span>
+
+<span class="fc" id="L48">    init {</span>
+<span class="fc" id="L49">        viewModelScope.launch {</span>
+<span class="fc" id="L50">            try {</span>
+                //la lista de usuarios casi no cambia: se lee una vez al abrir
+<span class="fc" id="L52">                val usuarios = usuarioRepository.todos()</span>
+<span class="fc" id="L53">                combine(progresoRepository.todas(), usuarioRepository.usuarioActual(), periodo, delServidor) { filas, actual, elegido, remoto -&gt;</span>
+<span class="pc bpc" id="L54" title="2 of 4 branches missed.">                    val (primeros, filaActual) = remoto[elegido] ?: armarRanking(usuarios, filas, actual?.id, elegido, ahora(), zona)</span>
+<span class="fc" id="L55">                    RankingUiState(periodo = elegido, primeros = primeros, filaActual = filaActual, cargando = false)</span>
+<span class="pc" id="L56">                }.collect { _estado.value = it }</span>
+<span class="nc" id="L57">            } catch (e: CancellationException) {</span>
+<span class="nc" id="L58">                throw e</span>
+<span class="nc" id="L59">            } catch (e: Exception) {</span>
+                //RNF-11: si no se pudo leer, la pantalla queda vacía con su mensaje en vez de cerrar la app
+<span class="nc" id="L61">                _estado.update { it.copy(cargando = false) }</span>
+            }
+<span class="nc" id="L63">        }</span>
+<span class="fc" id="L64">        pedirAlServidor()</span>
+<span class="fc" id="L65">    }</span>
+
+    //cada vez que cambia el periodo (y al abrir) se le pide el ranking al servidor
+    private fun pedirAlServidor() {
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        val ranking = servidor ?: return</span>
+<span class="nc" id="L70">        viewModelScope.launch {</span>
+<span class="nc" id="L71">            periodo.collect { elegido -&gt;</span>
+<span class="nc" id="L72">                try {</span>
+<span class="nc bnc" id="L73" title="All 2 branches missed.">                    val actual = usuarioRepository.usuarioActual().first()?.id</span>
+<span class="nc" id="L74">                    val respuesta = ranking.ranking(elegido, actual, PRIMEROS_RANKING)</span>
+<span class="nc" id="L75">                    delServidor.update { it + (elegido to respuesta) }</span>
+<span class="nc" id="L76">                } catch (e: CancellationException) {</span>
+<span class="nc" id="L77">                    throw e</span>
+<span class="nc" id="L78">                } catch (e: Exception) {</span>
+                    //EXC-06: sin servidor queda el ranking calculado con los usuarios del teléfono
+                }
+<span class="nc" id="L81">            }</span>
+        }
+<span class="nc" id="L83">    }</span>
+
+    fun onEvent(evento: RankingUiEvent) {
+<span class="fc" id="L86">        when (evento) {</span>
+<span class="fc" id="L87">            is RankingUiEvent.OnPeriodoChange -&gt; periodo.value = evento.periodo</span>
+        }
+<span class="fc" id="L89">    }</span>
+
+    companion object {
+<span class="pc" id="L92">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L93">            initializer {</span>
+<span class="nc" id="L94">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L95">                RankingViewModel(RepositoriosProgreso.progreso(app), app.container.usuarioRepository, servidor = app.container.rankingServidor)</span>
+            }
+<span class="fc" id="L97">        }</span>
+    }
+}
+
+//cuántos aparecen arriba antes de &quot;···&quot; (como en el mockup)
+const val PRIMEROS_RANKING = 5
+
+//Arma P20: los primeros y, si el usuario conectado no está entre ellos, su fila aparte.
+//El administrador no juega y una cuenta en revisión todavía no entra, así que no aparecen.
+//Con empate comparten posición (1, 2, 2, 4) y se ordenan por nombre
+<span class="fc" id="L107">fun armarRanking(</span>
+    usuarios: List&lt;Usuario&gt;,
+    progreso: List&lt;ProgresoPunto&gt;,
+    usuarioActualId: String?,
+    periodo: PeriodoRanking,
+    ahora: Long,
+<span class="nc" id="L113">    zona: ZoneId = ZoneId.systemDefault(),</span>
+<span class="fc" id="L114">    cantidad: Int = PRIMEROS_RANKING</span>
+): Pair&lt;List&lt;FilaRanking&gt;, FilaRanking?&gt; {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">    val desde = when (periodo) {</span>
+<span class="fc" id="L117">        PeriodoRanking.SIEMPRE -&gt; Long.MIN_VALUE</span>
+        //desde el día 1 del mes actual a las 00:00
+<span class="fc" id="L119">        PeriodoRanking.ESTE_MES -&gt; Instant.ofEpochMilli(ahora).atZone(zona).toLocalDate().withDayOfMonth(1)</span>
+<span class="fc" id="L120">            .atStartOfDay(zona).toInstant().toEpochMilli()</span>
+    }
+<span class="fc" id="L122">    val porUsuario = progreso.groupBy { it.usuarioId }</span>
+<span class="fc bfc" id="L123" title="All 4 branches covered.">    val jugadores = usuarios.filter { it.rol != RolUsuario.ADMINISTRADOR &amp;&amp; it.solicitudCreador != EstadoSolicitud.PENDIENTE }</span>
+<span class="fc" id="L124">    val puntos = jugadores.associate { usuario -&gt;</span>
+<span class="fc bfc" id="L125" title="All 6 branches covered.">        usuario.id to (porUsuario[usuario.id].orEmpty().sumOf { if (periodo == PeriodoRanking.SIEMPRE) it.puntosTotales() else puntosDesde(it, desde) })</span>
+    }
+<span class="fc" id="L127">    val ordenados = jugadores.sortedWith(compareByDescending&lt;Usuario&gt; { puntos.getValue(it.id) }.thenBy { it.username.lowercase() })</span>
+<span class="fc" id="L128">    val filas = ordenados.map { usuario -&gt;</span>
+<span class="fc" id="L129">        val suyos = puntos.getValue(usuario.id)</span>
+<span class="fc" id="L130">        FilaRanking(</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            posicion = 1 + puntos.values.count { it &gt; suyos },</span>
+<span class="fc" id="L132">            usuarioId = usuario.id,</span>
+<span class="fc" id="L133">            username = usuario.username,</span>
+<span class="fc" id="L134">            puntos = suyos,</span>
+<span class="fc" id="L135">            esActual = usuario.id == usuarioActualId</span>
+<span class="fc" id="L136">        )</span>
+    }
+<span class="fc" id="L138">    val primeros = filas.take(cantidad)</span>
+<span class="fc bfc" id="L139" title="All 4 branches covered.">    val filaActual = filas.drop(cantidad).find { it.esActual }</span>
+<span class="fc" id="L140">    return primeros to filaActual</span>
+}
+
+//los puntos de un lugar que se ganaron desde esa fecha: cada actividad cuenta en el mes en que se hizo
+private fun puntosDesde(fila: ProgresoPunto, desde: Long): Int =
+<span class="fc bfc" id="L145" title="All 2 branches covered.">    (if (fila.escaneadoEn &gt;= desde) fila.puntosEscaneo else 0) +</span>
+<span class="fc bfc" id="L146" title="All 4 branches covered.">        (if ((fila.capsulaVistaEn ?: Long.MIN_VALUE) &gt;= desde) fila.puntosCapsula else 0) +</span>
+<span class="fc bfc" id="L147" title="All 4 branches covered.">        (if ((fila.selfieEn ?: Long.MIN_VALUE) &gt;= desde) fila.puntosSelfie else 0)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

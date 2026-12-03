@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConSincronizacion.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.sincronizacion</a> &gt; <span class="el_source">ConSincronizacion.kt</span></div><h1>ConSincronizacion.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.sincronizacion
+
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.model.DatosEscaneo
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.remoto.SinServidor
+import com.cookingplastic.triskeledu.domain.repository.ComentarioRepository
+import com.cookingplastic.triskeledu.domain.repository.ProgresoRepository
+
+//ESC-02: después de guardar un escaneo en Room se pide una sincronización. Si no hay red, queda esperando.
+//&quot;by&quot; delega lo demás sin cambios, igual que ProgresoConNivel
+<span class="nc" id="L13">class ProgresoConSincronizacion(</span>
+<span class="nc" id="L14">    private val progreso: ProgresoRepository,</span>
+<span class="nc" id="L15">    private val programar: () -&gt; Unit</span>
+) : ProgresoRepository by progreso {
+
+<span class="nc" id="L18">    override suspend fun registrarEscaneo(usuarioId: String, puntoId: String, ubicacion: Ubicacion, datos: DatosEscaneo): ProgresoPunto =</span>
+<span class="nc" id="L19">        progreso.registrarEscaneo(usuarioId, puntoId, ubicacion, datos).also { programar() }</span>
+
+    override suspend fun registrarVistaCapsula(usuarioId: String, puntoId: String): Boolean =
+<span class="nc bnc" id="L22" title="All 2 branches missed.">        progreso.registrarVistaCapsula(usuarioId, puntoId).also { if (it) programar() }</span>
+
+    override suspend fun registrarSelfie(usuarioId: String, puntoId: String, selfieUri: String): Boolean =
+<span class="nc bnc" id="L25" title="All 2 branches missed.">        progreso.registrarSelfie(usuarioId, puntoId, selfieUri).also { if (it) programar() }</span>
+}
+
+//BKD-06: comentar exige conexión. El comentario va primero al servidor, que lo revisa (RN-17); solo si lo acepta
+//se guarda en Room, ya sincronizado. Sin servidor no se guarda nada y el texto queda en el formulario
+<span class="fc" id="L30">class ComentariosConServidor(</span>
+<span class="fc" id="L31">    private val comentarios: ComentarioRepository,</span>
+<span class="fc" id="L32">    private val servidor: ServidorApi</span>
+) : ComentarioRepository by comentarios {
+
+<span class="fc" id="L35">    override suspend fun agregar(comentario: Comentario) {</span>
+<span class="fc" id="L36">        val respuesta = try {</span>
+<span class="fc" id="L37">            servidor.confirmarComentarios(comentario.usuarioId, listOf(comentario)).firstOrNull { it.id == comentario.id }</span>
+<span class="fc" id="L38">        } catch (e: SinServidor) {</span>
+<span class="fc" id="L39">            throw SinServidor(e, &quot;No hay conexión con el servidor. Necesitas conexión para comentar&quot;)</span>
+        }
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        if (respuesta == null || !respuesta.aceptado) {</span>
+<span class="pc bpc" id="L42" title="3 of 6 branches missed.">            throw ComentarioRechazado(respuesta?.motivo?.explicacion ?: &quot;El servidor no aceptó el comentario&quot;)</span>
+        }
+<span class="fc" id="L44">        comentarios.agregar(comentario)</span>
+<span class="fc" id="L45">        comentarios.marcarSincronizados(listOf(comentario.id))</span>
+<span class="fc" id="L46">    }</span>
+}
+
+//El servidor respondió, pero no aceptó el comentario; el mensaje es el motivo
+<span class="fc" id="L50">class ComentarioRechazado(motivo: String) : Exception(motivo)</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClienteBackend.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">ClienteBackend.kt</span></div><h1>ClienteBackend.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
+import okhttp3.HttpUrl
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import retrofit2.HttpException
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+//Error que respondió el backend, con el formato común de los tres servicios:
+//{&quot;error&quot;: &quot;mensaje&quot;, &quot;campos&quot;: {&quot;correo&quot;: &quot;Ese correo ya está registrado&quot;}}
+<span class="fc" id="L17">class ErrorBackend(</span>
+<span class="fc" id="L18">    val codigo: Int,</span>
+<span class="fc" id="L19">    override val message: String,</span>
+<span class="fc" id="L20">    val campos: Map&lt;String, String&gt; = emptyMap()</span>
+<span class="fc" id="L21">) : Exception(message)</span>
+
+//EXC-06: no hubo respuesta (servidor apagado, sin red o tiempo agotado)
+<span class="fc" id="L24">class SinServidor(causa: Throwable, mensaje: String = &quot;No hay conexión con el servidor. Intenta más tarde&quot;) : IOException(mensaje, causa)</span>
+
+//Mensaje para mostrar al usuario: el del servidor si lo hay, o el que da la pantalla
+<span class="fc" id="L27">fun Throwable.mensajeParaUsuario(porDefecto: String): String = when (this) {</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">    is ErrorBackend -&gt; message</span>
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">    is SinServidor -&gt; message ?: porDefecto</span>
+<span class="fc" id="L30">    else -&gt; porDefecto</span>
+<span class="fc" id="L31">}</span>
+
+<span class="pc" id="L33">private data class CuerpoError(val error: String?, val campos: Map&lt;String, String&gt;?)</span>
+
+//Ejecuta una llamada y deja solo dos tipos de error: ErrorBackend (respondió con 4xx o 5xx) o SinServidor
+<span class="fc" id="L36">suspend fun &lt;T&gt; llamar(peticion: suspend () -&gt; T): T = try {</span>
+<span class="fc" id="L37">    peticion()</span>
+<span class="nc" id="L38">} catch (e: CancellationException) {</span>
+<span class="nc" id="L39">    throw e</span>
+<span class="fc" id="L40">} catch (e: HttpException) {</span>
+<span class="pc bpc" id="L41" title="2 of 4 branches missed.">    throw aErrorBackend(e.code(), e.response()?.errorBody()?.string())</span>
+<span class="fc" id="L42">} catch (e: IOException) {</span>
+<span class="fc" id="L43">    throw SinServidor(e)</span>
+<span class="fc" id="L44">}</span>
+
+//Para los DELETE, que responden 204 sin cuerpo: Retrofit no lanza HttpException, hay que mirar el código
+<span class="fc" id="L47">suspend fun llamarSinCuerpo(peticion: suspend () -&gt; retrofit2.Response&lt;Unit&gt;) {</span>
+<span class="fc" id="L48">    val respuesta = llamar(peticion)</span>
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">    if (!respuesta.isSuccessful) throw aErrorBackend(respuesta.code(), respuesta.errorBody()?.string())</span>
+<span class="fc" id="L50">}</span>
+
+internal fun aErrorBackend(codigo: Int, cuerpo: String?): ErrorBackend {
+<span class="fc bfc" id="L53" title="All 2 branches covered.">    val leido = runCatching { Gson().fromJson(cuerpo, CuerpoError::class.java) }.getOrNull()</span>
+<span class="fc bfc" id="L54" title="All 9 branches covered.">    val mensaje = leido?.error ?: when (codigo) {</span>
+<span class="fc" id="L55">        401 -&gt; &quot;Tu sesión venció. Vuelve a iniciar sesión&quot;</span>
+<span class="fc" id="L56">        403 -&gt; &quot;No tienes permiso para hacer esto&quot;</span>
+<span class="fc" id="L57">        404 -&gt; &quot;No se encontró&quot;</span>
+<span class="fc" id="L58">        503 -&gt; &quot;El servicio no está disponible; intenta más tarde&quot;</span>
+<span class="fc" id="L59">        else -&gt; &quot;El servidor respondió un error ($codigo)&quot;</span>
+    }
+<span class="fc bfc" id="L61" title="All 4 branches covered.">    return ErrorBackend(codigo, mensaje, leido?.campos.orEmpty())</span>
+}
+
+//BKD-05: agrega &quot;Authorization: Bearer &lt;token&gt;&quot; si hay sesión con token. Si el servidor responde 401
+//a una petición que llevaba token, el token venció o es inválido (EXC-07): se avisa para cerrar la sesión
+<span class="fc" id="L66">class InterceptorToken(</span>
+<span class="fc" id="L67">    private val token: () -&gt; String?,</span>
+<span class="fc" id="L68">    private val alVencer: () -&gt; Unit</span>
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+<span class="fc" id="L71">        val valor = token()</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        val peticion = if (valor == null) chain.request()</span>
+<span class="fc" id="L73">        else chain.request().newBuilder().header(&quot;Authorization&quot;, &quot;Bearer $valor&quot;).build()</span>
+<span class="fc" id="L74">        val respuesta = chain.proceed(peticion)</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">        if (respuesta.code == 401 &amp;&amp; valor != null) alVencer()</span>
+<span class="fc" id="L76">        return respuesta</span>
+    }
+}
+
+object ClienteBackend {
+    //tiempo corto: con el servidor apagado, la app avisa rápido en vez de quedarse cargando
+    private const val SEGUNDOS = 10L
+
+    //servidor: la dirección guardada en la app (DireccionServidor); si no se pasa, se usa urlBase tal cual
+    //estado: se entera de si el servidor respondió o no en cada llamada (EstadoServidor)
+<span class="fc" id="L86">    fun crear(</span>
+        urlBase: String,
+        token: () -&gt; String?,
+        alVencer: () -&gt; Unit,
+<span class="fc" id="L90">        servidor: (() -&gt; HttpUrl)? = null,</span>
+<span class="fc" id="L91">        estado: EstadoServidor? = null</span>
+    ): BackendApi {
+<span class="fc" id="L93">        val http = OkHttpClient.Builder()</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            .apply { if (servidor != null) addInterceptor(InterceptorServidor(servidor)) }</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">            .apply { if (estado != null) addInterceptor(InterceptorEstado(estado)) }</span>
+<span class="fc" id="L96">            .addInterceptor(InterceptorToken(token, alVencer))</span>
+<span class="fc" id="L97">            .connectTimeout(SEGUNDOS, TimeUnit.SECONDS)</span>
+<span class="fc" id="L98">            .readTimeout(SEGUNDOS, TimeUnit.SECONDS)</span>
+<span class="fc" id="L99">            .build()</span>
+<span class="fc" id="L100">        return Retrofit.Builder()</span>
+<span class="fc" id="L101">            .baseUrl(urlBase)</span>
+<span class="fc" id="L102">            .client(http)</span>
+<span class="fc" id="L103">            .addConverterFactory(GsonConverterFactory.create())</span>
+<span class="fc" id="L104">            .build()</span>
+<span class="fc" id="L105">            .create(BackendApi::class.java)</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

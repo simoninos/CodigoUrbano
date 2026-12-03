@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReglaAvisos.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.notificaciones</a> &gt; <span class="el_source">ReglaAvisos.kt</span></div><h1>ReglaAvisos.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.notificaciones
+
+import com.cookingplastic.triskeledu.data.location.distanciaEnMetros
+import com.cookingplastic.triskeledu.data.model.EstadoSolicitud
+import com.cookingplastic.triskeledu.data.model.Notificacion
+import com.cookingplastic.triskeledu.data.model.Preferencias
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.TipoNotificacion
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import java.time.Instant
+import java.time.ZoneId
+
+//Reglas de las notificaciones locales (RN-24). Solo lógica: se prueban sin Android
+object ReglaAvisos {
+
+    //&quot;Lugar cercano&quot; a 200 m o menos de un punto activo que todavía no escanea
+    const val RADIO_CERCANO_METROS = 200.0
+
+    //como máximo una vez al día por punto: true si ya hay un aviso de ese punto con la fecha de hoy
+<span class="fc" id="L22">    fun yaAvisadoHoy(historial: List&lt;Notificacion&gt;, puntoId: String, ahora: Long, zona: ZoneId = ZoneId.systemDefault()): Boolean {</span>
+<span class="fc" id="L23">        val hoy = Instant.ofEpochMilli(ahora).atZone(zona).toLocalDate()</span>
+<span class="fc" id="L24">        return historial.any {</span>
+<span class="fc bfc" id="L25" title="All 4 branches covered.">            it.tipo == TipoNotificacion.LUGAR_CERCANO &amp;&amp; it.puntoId == puntoId &amp;&amp;</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">                Instant.ofEpochMilli(it.creadaEn).atZone(zona).toLocalDate() == hoy</span>
+        }
+    }
+
+    //se respetan los interruptores de Configuración; Logro y Sistema no tienen interruptor
+<span class="fc bfc" id="L31" title="All 5 branches covered.">    fun permitido(tipo: TipoNotificacion, preferencias: Preferencias): Boolean = when (tipo) {</span>
+<span class="fc" id="L32">        TipoNotificacion.LUGAR_CERCANO -&gt; preferencias.notifLugaresCercanos</span>
+<span class="fc" id="L33">        TipoNotificacion.NUEVA_CAPSULA -&gt; preferencias.notifNuevasCapsulas</span>
+<span class="fc" id="L34">        TipoNotificacion.SOLICITUD -&gt; preferencias.notifSolicitudes</span>
+<span class="fc" id="L35">        TipoNotificacion.PUNTO_LISTO -&gt; preferencias.notifPuntosListos</span>
+<span class="fc" id="L36">        TipoNotificacion.LOGRO, TipoNotificacion.SISTEMA -&gt; true</span>
+<span class="fc" id="L37">    }</span>
+
+    //&quot;Lugar cercano&quot;: los puntos activos que el usuario todavía no escanea, a 200 m o menos, con su distancia
+    fun cercanosSinEscanear(activos: List&lt;PuntoInteres&gt;, escaneados: Set&lt;String&gt;, ubicacion: Ubicacion): List&lt;Pair&lt;PuntoInteres, Double&gt;&gt; =
+<span class="fc bfc" id="L41" title="All 4 branches covered.">        activos.filter { it.activo &amp;&amp; it.id !in escaneados }</span>
+<span class="fc" id="L42">            .map { it to distanciaEnMetros(ubicacion, it.ubicacion) }</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            .filter { (_, distancia) -&gt; distancia &lt;= RADIO_CERCANO_METROS }</span>
+
+    //RNF-03 y EXC-13: la búsqueda con la app minimizada corre solo para quien juega (no el administrador ni una
+    //cuenta en revisión), con &quot;Lugares cercanos&quot; y &quot;Seguir mi ubicación&quot; encendidos y el permiso de segundo plano
+    fun vigilarEnSegundoPlano(usuario: Usuario?, preferencias: Preferencias?, permisoSegundoPlano: Boolean): Boolean =
+<span class="fc bfc" id="L48" title="All 6 branches covered.">        usuario != null &amp;&amp; usuario.rol != RolUsuario.ADMINISTRADOR &amp;&amp; usuario.solicitudCreador != EstadoSolicitud.PENDIENTE &amp;&amp;</span>
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">            preferencias != null &amp;&amp; preferencias.usuarioId == usuario.id &amp;&amp;</span>
+<span class="fc bfc" id="L50" title="All 6 branches covered.">            preferencias.notifLugaresCercanos &amp;&amp; preferencias.seguirUbicacion &amp;&amp; permisoSegundoPlano</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

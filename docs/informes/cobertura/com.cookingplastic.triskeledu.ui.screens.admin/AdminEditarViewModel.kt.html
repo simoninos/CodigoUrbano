@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminEditarViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.admin</a> &gt; <span class="el_source">AdminEditarViewModel.kt</span></div><h1>AdminEditarViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.admin
+
+import com.cookingplastic.triskeledu.data.remoto.EstadoServidor
+import com.cookingplastic.triskeledu.data.remoto.mensajeParaUsuario
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.RepositoriosCompartidos
+import com.cookingplastic.triskeledu.data.location.UbicacionRepository
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.Ubicacion
+import com.cookingplastic.triskeledu.data.model.datosFaltantes
+import com.cookingplastic.triskeledu.data.model.puedeActivarse
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.navigation.Rutas
+import com.cookingplastic.triskeledu.domain.rules.ReglaCapsula
+import com.cookingplastic.triskeledu.domain.rules.ReglaQr
+import com.cookingplastic.triskeledu.domain.rules.Validaciones
+import com.cookingplastic.triskeledu.domain.rules.primerCampoConError
+import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+<span class="fc" id="L34">class AdminEditarViewModel(</span>
+<span class="fc" id="L35">    private val capsulaRepository: CapsulaRepository,</span>
+<span class="fc" id="L36">    private val puntoRepository: PuntoInteresRepository,</span>
+<span class="fc" id="L37">    private val ubicacionRepository: UbicacionRepository,</span>
+    //null = punto nuevo; con un id = editar ese punto
+<span class="fc" id="L39">    puntoId: String? = null,</span>
+    //EXC-06: si el servidor responde (EstadoServidor); sin conexión no se deja guardar
+<span class="fc" id="L41">    conectado: StateFlow&lt;Boolean&gt; = MutableStateFlow(true)</span>
+<span class="fc" id="L42">) : ViewModel() {</span>
+
+<span class="fc" id="L44">    private val _estado = MutableStateFlow(AdminEditarUiState())</span>
+<span class="fc" id="L45">    val estado: StateFlow&lt;AdminEditarUiState&gt; = _estado.asStateFlow()</span>
+
+    //ADM-07: el menú de cápsulas solo ofrece las PUBLICADAS y libres (de cualquier creador)
+<span class="fc" id="L48">    init {</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        viewModelScope.launch { conectado.collect { hay -&gt; _estado.update { it.copy(sinConexion = !hay) } } }</span>
+<span class="fc" id="L50">        viewModelScope.launch {</span>
+<span class="fc" id="L51">            combine(capsulaRepository.capsulas(), puntoRepository.obtenerTodos()) { capsulas, puntos -&gt; capsulas to puntos }</span>
+<span class="fc" id="L52">                .collect { (capsulas, puntos) -&gt;</span>
+                    //al editar, la cápsula que ya tiene este punto también aparece
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                    _estado.update { it.copy(capsulas = ReglaCapsula.capsulasParaPunto(capsulas, puntos, puntoId ?: it.id)) }</span>
+<span class="fc" id="L55">                }</span>
+<span class="nc" id="L56">        }</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (puntoId != null) cargarPunto(puntoId)</span>
+<span class="fc" id="L58">    }</span>
+
+    //first() lee el punto una sola vez: si siguiera escuchando, cualquier cambio en la lista
+    //borraría lo que el admin está escribiendo
+    private fun cargarPunto(id: String) {
+<span class="fc" id="L63">        viewModelScope.launch {</span>
+<span class="fc" id="L64">            val punto = puntoRepository.obtenerPorId(id).first()</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">            if (punto == null) {</span>
+<span class="nc" id="L66">                _estado.update { it.copy(mensajeError = &quot;No se encontró el punto&quot;) }</span>
+<span class="nc" id="L67">                return@launch</span>
+            }
+<span class="fc" id="L69">            _estado.update {</span>
+<span class="fc" id="L70">                it.copy(</span>
+<span class="fc" id="L71">                    id = punto.id,</span>
+<span class="fc" id="L72">                    esEdicion = true,</span>
+<span class="fc" id="L73">                    nombre = punto.nombre,</span>
+<span class="fc" id="L74">                    tipo = punto.tipo,</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">                    descripcion = punto.descripcion ?: &quot;&quot;,</span>
+<span class="fc" id="L76">                    latitud = punto.ubicacion.latitud.toString(),</span>
+<span class="fc" id="L77">                    longitud = punto.ubicacion.longitud.toString(),</span>
+<span class="fc" id="L78">                    altitud = punto.ubicacion.altitud.toString(),</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                    descubreMas = punto.descubreMasUrl ?: &quot;&quot;,</span>
+<span class="fc" id="L80">                    imagenUri = punto.imagenUri,</span>
+<span class="fc" id="L81">                    capsulaId = punto.capsulaId,</span>
+<span class="fc" id="L82">                    codigoQr = punto.codigoQr,</span>
+<span class="fc" id="L83">                    activo = punto.activo</span>
+<span class="fc" id="L84">                )</span>
+            }
+<span class="fc" id="L86">        }</span>
+<span class="fc" id="L87">    }</span>
+
+    fun onEvent(evento: AdminEditarUiEvent) {
+<span class="fc" id="L90">        when (evento) {</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            is AdminEditarUiEvent.OnNombreChange -&gt; _estado.update {</span>
+<span class="fc" id="L92">                it.copy(nombre = evento.valor, errorNombre = Validaciones.validarNombrePunto(evento.valor))</span>
+            }
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            is AdminEditarUiEvent.OnTipoChange -&gt; _estado.update {</span>
+<span class="fc" id="L95">                it.copy(tipo = evento.valor, errorTipo = Validaciones.validarTipo(evento.valor))</span>
+            }
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnDescripcionChange -&gt; _estado.update {</span>
+<span class="nc" id="L98">                it.copy(descripcion = evento.valor, errorDescripcion = Validaciones.validarDescripcion(evento.valor))</span>
+            }
+            //en Chile se escribe con coma; se cambia por punto para que toDoubleOrNull lo entienda
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnLatitudChange -&gt; {</span>
+<span class="nc" id="L102">                val texto = evento.valor.replace(',', '.')</span>
+<span class="nc" id="L103">                _estado.update { it.copy(latitud = texto, errorLatitud = Validaciones.validarLatitud(texto)) }</span>
+            }
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnLongitudChange -&gt; {</span>
+<span class="nc" id="L106">                val texto = evento.valor.replace(',', '.')</span>
+<span class="nc" id="L107">                _estado.update { it.copy(longitud = texto, errorLongitud = Validaciones.validarLongitud(texto)) }</span>
+            }
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnAltitudChange -&gt; {</span>
+<span class="nc" id="L110">                val texto = evento.valor.replace(',', '.')</span>
+<span class="nc" id="L111">                _estado.update { it.copy(altitud = texto, errorAltitud = Validaciones.validarAltitud(texto)) }</span>
+            }
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnDescubreMasChange -&gt; _estado.update {</span>
+<span class="nc" id="L114">                it.copy(descubreMas = evento.valor, errorDescubreMas = Validaciones.validarDescubreMas(evento.valor.trim()))</span>
+            }
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            is AdminEditarUiEvent.OnImagenElegida -&gt; _estado.update { it.copy(imagenUri = evento.uri, avisoImagen = null, errorImagen = null) }</span>
+            //sin cápsula el punto queda Sin cápsula: no puede quedar activo (RN-14, RN-22)
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnCapsulaChange -&gt; _estado.update {</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">                it.copy(capsulaId = evento.capsulaId, activo = if (evento.capsulaId == null) false else it.activo)</span>
+            }
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnActivoChange -&gt; _estado.update {</span>
+<span class="nc bnc" id="L122" title="All 4 branches missed.">                if (evento.valor &amp;&amp; !it.puedeActivar) it else it.copy(activo = evento.valor, mensajeError = null)</span>
+            }
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">            AdminEditarUiEvent.OnUsarMiUbicacion -&gt; usarMiUbicacion()</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">            AdminEditarUiEvent.OnAbrirSelectorUbicacion -&gt; abrirSelector()</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">            AdminEditarUiEvent.OnCerrarSelectorUbicacion -&gt; _estado.update { it.copy(selectorUbicacion = null) }</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">            is AdminEditarUiEvent.OnUbicacionElegida -&gt; elegirUbicacion(evento.latitud, evento.longitud)</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">            is AdminEditarUiEvent.OnQrDescargado -&gt; _estado.update {</span>
+<span class="nc bnc" id="L129" title="All 4 branches missed.">                it.copy(avisoQr = evento.dondeQuedo?.let { lugar -&gt; &quot;QR guardado en $lugar&quot; } ?: &quot;No se pudo guardar el QR&quot;)</span>
+            }
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">            AdminEditarUiEvent.OnPermisoCamaraDenegado -&gt; _estado.update {</span>
+<span class="nc" id="L132">                it.copy(avisoImagen = &quot;Sin permiso de cámara no se puede tomar la foto&quot;)</span>
+            }
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">            AdminEditarUiEvent.OnPermisoUbicacionDenegado -&gt; _estado.update {</span>
+<span class="nc" id="L135">                it.copy(avisoUbicacion = &quot;Sin permiso de ubicación no se puede usar tu posición&quot;)</span>
+            }
+<span class="fc" id="L137">            AdminEditarUiEvent.OnGuardar -&gt; guardar()</span>
+        }
+<span class="fc" id="L139">    }</span>
+
+    private fun usarMiUbicacion() {
+<span class="nc" id="L142">        viewModelScope.launch {</span>
+<span class="nc" id="L143">            _estado.update { it.copy(buscandoUbicacion = true, avisoUbicacion = null) }</span>
+<span class="nc" id="L144">            val ubicacion = try {</span>
+<span class="nc" id="L145">                ubicacionRepository.ultimaUbicacion()</span>
+<span class="nc" id="L146">            } catch (e: Exception) {</span>
+<span class="nc" id="L147">                null</span>
+            }
+<span class="nc bnc" id="L149" title="All 2 branches missed.">            if (ubicacion == null) {</span>
+<span class="nc" id="L150">                _estado.update {</span>
+<span class="nc" id="L151">                    it.copy(buscandoUbicacion = false, avisoUbicacion = &quot;No se pudo obtener tu ubicación. Revisa que el GPS esté encendido&quot;)</span>
+                }
+<span class="nc" id="L153">                return@launch</span>
+            }
+            //Locale.ROOT para que el número salga con punto y no con coma, aunque el teléfono esté en español
+<span class="nc" id="L156">            val latitud = String.format(Locale.ROOT, &quot;%.6f&quot;, ubicacion.latitud)</span>
+<span class="nc" id="L157">            val longitud = String.format(Locale.ROOT, &quot;%.6f&quot;, ubicacion.longitud)</span>
+<span class="nc" id="L158">            val altitud = String.format(Locale.ROOT, &quot;%.1f&quot;, ubicacion.altitud)</span>
+<span class="nc" id="L159">            _estado.update {</span>
+<span class="nc" id="L160">                it.copy(</span>
+<span class="nc" id="L161">                    buscandoUbicacion = false,</span>
+<span class="nc" id="L162">                    latitud = latitud,</span>
+<span class="nc" id="L163">                    longitud = longitud,</span>
+<span class="nc" id="L164">                    altitud = altitud,</span>
+<span class="nc" id="L165">                    errorLatitud = Validaciones.validarLatitud(latitud),</span>
+<span class="nc" id="L166">                    errorLongitud = Validaciones.validarLongitud(longitud),</span>
+<span class="nc" id="L167">                    errorAltitud = Validaciones.validarAltitud(altitud)</span>
+<span class="nc" id="L168">                )</span>
+            }
+<span class="nc" id="L170">        }</span>
+<span class="nc" id="L171">    }</span>
+
+    //P19 parte en la ubicación escrita; si no hay, en la del administrador; si tampoco, en La Moneda
+    private fun abrirSelector() {
+<span class="nc" id="L175">        val actual = _estado.value</span>
+<span class="nc" id="L176">        val escrita = coordenadasValidas(actual)</span>
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        if (escrita != null) {</span>
+<span class="nc" id="L178">            _estado.update { it.copy(selectorUbicacion = escrita) }</span>
+<span class="nc" id="L179">            return</span>
+        }
+<span class="nc" id="L181">        viewModelScope.launch {</span>
+<span class="nc" id="L182">            val mia = try {</span>
+<span class="nc" id="L183">                ubicacionRepository.ultimaUbicacion()</span>
+<span class="nc" id="L184">            } catch (e: Exception) {</span>
+<span class="nc" id="L185">                null</span>
+            }
+<span class="nc bnc" id="L187" title="All 2 branches missed.">            _estado.update { it.copy(selectorUbicacion = mia ?: CENTRO_POR_DEFECTO) }</span>
+<span class="nc" id="L188">        }</span>
+<span class="nc" id="L189">    }</span>
+
+    //ADM-03: llena latitud y longitud; la altitud se conserva, o queda en 0 si no había (propuesta del ERS 7)
+    private fun elegirUbicacion(latitud: Double, longitud: Double) {
+<span class="fc" id="L193">        val textoLatitud = String.format(Locale.ROOT, &quot;%.6f&quot;, latitud)</span>
+<span class="fc" id="L194">        val textoLongitud = String.format(Locale.ROOT, &quot;%.6f&quot;, longitud)</span>
+<span class="fc" id="L195">        _estado.update {</span>
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">            val altitud = if (Validaciones.validarAltitud(it.altitud) == null) it.altitud else &quot;0&quot;</span>
+<span class="fc" id="L197">            it.copy(</span>
+<span class="fc" id="L198">                selectorUbicacion = null,</span>
+<span class="fc" id="L199">                latitud = textoLatitud,</span>
+<span class="fc" id="L200">                longitud = textoLongitud,</span>
+<span class="fc" id="L201">                altitud = altitud,</span>
+<span class="fc" id="L202">                errorUbicacion = null,</span>
+<span class="fc" id="L203">                errorLatitud = Validaciones.validarLatitud(textoLatitud),</span>
+<span class="fc" id="L204">                errorLongitud = Validaciones.validarLongitud(textoLongitud),</span>
+<span class="fc" id="L205">                errorAltitud = Validaciones.validarAltitud(altitud)</span>
+<span class="fc" id="L206">            )</span>
+        }
+<span class="fc" id="L208">    }</span>
+
+    private fun coordenadasValidas(actual: AdminEditarUiState): Ubicacion? {
+<span class="nc bnc" id="L211" title="All 2 branches missed.">        val latitud = actual.latitud.toDoubleOrNull() ?: return null</span>
+<span class="nc bnc" id="L212" title="All 2 branches missed.">        val longitud = actual.longitud.toDoubleOrNull() ?: return null</span>
+<span class="nc bnc" id="L213" title="All 4 branches missed.">        if (Validaciones.validarLatitud(actual.latitud) != null || Validaciones.validarLongitud(actual.longitud) != null) return null</span>
+<span class="nc bnc" id="L214" title="All 2 branches missed.">        return Ubicacion(latitud, longitud, actual.altitud.toDoubleOrNull() ?: 0.0)</span>
+    }
+
+    //RN-18: calcula el error de cada campo, también de los vacíos que no se han tocado
+    private fun revisarTodo(actual: AdminEditarUiState): AdminEditarUiState {
+<span class="fc" id="L219">        val errorNombre = Validaciones.validarNombrePunto(actual.nombre)</span>
+<span class="fc" id="L220">        val errorTipo = Validaciones.validarTipo(actual.tipo)</span>
+<span class="fc" id="L221">        val errorDescripcion = Validaciones.validarDescripcion(actual.descripcion)</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        val errorImagen = if (actual.imagenUri == null) &quot;Agrega una imagen del punto&quot; else null</span>
+        //ADM-03: sin latitud ni longitud no se marca cada campo, se pide elegir la ubicación
+<span class="pc bpc" id="L224" title="1 of 4 branches missed.">        val sinUbicacion = actual.latitud.isBlank() &amp;&amp; actual.longitud.isBlank()</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        val errorUbicacion = if (sinUbicacion) &quot;Elige la ubicación del punto&quot; else null</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">        val errorLatitud = if (sinUbicacion) null else Validaciones.validarLatitud(actual.latitud)</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        val errorLongitud = if (sinUbicacion) null else Validaciones.validarLongitud(actual.longitud)</span>
+<span class="fc" id="L228">        val errorAltitud = Validaciones.validarAltitud(actual.altitud)</span>
+<span class="fc" id="L229">        val errorDescubreMas = Validaciones.validarDescubreMas(actual.descubreMas.trim())</span>
+<span class="fc" id="L230">        return actual.copy(</span>
+<span class="fc" id="L231">            errorNombre = errorNombre,</span>
+<span class="fc" id="L232">            errorTipo = errorTipo,</span>
+<span class="fc" id="L233">            errorDescripcion = errorDescripcion,</span>
+<span class="fc" id="L234">            errorImagen = errorImagen,</span>
+<span class="fc" id="L235">            errorUbicacion = errorUbicacion,</span>
+<span class="fc" id="L236">            errorLatitud = errorLatitud,</span>
+<span class="fc" id="L237">            errorLongitud = errorLongitud,</span>
+<span class="fc" id="L238">            errorAltitud = errorAltitud,</span>
+<span class="fc" id="L239">            errorDescubreMas = errorDescubreMas,</span>
+<span class="fc" id="L240">            campoConError = primerCampoConError(</span>
+<span class="fc" id="L241">                CampoPunto.NOMBRE to errorNombre,</span>
+<span class="fc" id="L242">                CampoPunto.TIPO to errorTipo,</span>
+<span class="fc" id="L243">                CampoPunto.DESCRIPCION to errorDescripcion,</span>
+<span class="fc" id="L244">                CampoPunto.IMAGEN to errorImagen,</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">                CampoPunto.LATITUD to (errorUbicacion ?: errorLatitud),</span>
+<span class="fc" id="L246">                CampoPunto.LONGITUD to errorLongitud,</span>
+<span class="fc" id="L247">                CampoPunto.ALTITUD to errorAltitud,</span>
+<span class="fc" id="L248">                CampoPunto.DESCUBRE_MAS to errorDescubreMas</span>
+            )
+        )
+    }
+
+    private fun guardar() {
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">        if (_estado.value.guardando) return</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">        if (_estado.value.sinConexion) {</span>
+<span class="nc" id="L256">            _estado.update { it.copy(mensajeError = EstadoServidor.SIN_CONEXION_EDITAR) }</span>
+<span class="nc" id="L257">            return</span>
+        }
+<span class="fc" id="L259">        val actual = revisarTodo(_estado.value)</span>
+        //con errores: se muestran todos, el foco va al primero y no se guarda
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        if (actual.campoConError != null) {</span>
+<span class="fc" id="L262">            _estado.update { actual.copy(intentoEnvio = it.intentoEnvio + 1) }</span>
+<span class="fc" id="L263">            return</span>
+        }
+        //ya se revisó que hay tipo e imagen; esto es para que Kotlin lo sepa
+<span class="pc bpc" id="L266" title="1 of 2 branches missed.">        val tipo = actual.tipo ?: return</span>
+<span class="pc bpc" id="L267" title="1 of 2 branches missed.">        val imagen = actual.imagenUri ?: return</span>
+
+        //toDouble no falla porque las coordenadas ya pasaron por Validaciones
+        //los textos opcionales vacíos van como null, igual que en PuntoInteres
+<span class="fc" id="L271">        val punto = PuntoInteres(</span>
+<span class="fc" id="L272">            id = actual.id,</span>
+<span class="fc" id="L273">            nombre = actual.nombre.trim(),</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">            descripcion = actual.descripcion.trim().ifBlank { null },</span>
+<span class="fc" id="L275">            tipo = tipo,</span>
+<span class="fc" id="L276">            ubicacion = Ubicacion(</span>
+<span class="fc" id="L277">                latitud = actual.latitud.toDouble(),</span>
+<span class="fc" id="L278">                longitud = actual.longitud.toDouble(),</span>
+<span class="fc" id="L279">                altitud = actual.altitud.toDouble()</span>
+            ),
+<span class="fc" id="L281">            imagenUri = imagen,</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">            descubreMasUrl = actual.descubreMas.trim().ifBlank { null },</span>
+            //ADM-08: un punto nuevo recibe su QR al guardarse (se completa abajo); al editar se conserva
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            codigoQr = actual.codigoQr ?: &quot;&quot;,</span>
+<span class="fc" id="L285">            capsulaId = actual.capsulaId,</span>
+<span class="fc" id="L286">            activo = actual.activo</span>
+        )
+
+        //RN-14: un punto activo tiene que tener imagen, QR y una cápsula publicada
+<span class="fc bfc" id="L290" title="All 4 branches covered.">        val capsula = actual.capsulas.find { it.id == punto.capsulaId }</span>
+<span class="pc bpc" id="L291" title="1 of 4 branches missed.">        if (punto.activo &amp;&amp; !punto.puedeActivarse(capsula)) {</span>
+<span class="nc" id="L292">            _estado.update { it.copy(mensajeError = &quot;Para activarlo falta: ${unirConY(punto.datosFaltantes(capsula))}&quot;) }</span>
+<span class="nc" id="L293">            return</span>
+        }
+
+<span class="fc" id="L296">        viewModelScope.launch {</span>
+<span class="fc" id="L297">            _estado.update { it.copy(guardando = true, mensajeError = null) }</span>
+<span class="fc" id="L298">            try {</span>
+                //el código se elige recién ahora, con los puntos actuales, para no repetir uno
+<span class="fc bfc" id="L300" title="All 2 branches covered.">                val codigo = actual.codigoQr ?: ReglaQr.siguienteCodigo(puntoRepository.obtenerTodos().first().map { it.codigoQr })</span>
+                //mismo id = se actualiza el punto; id nuevo = se crea
+<span class="fc" id="L302">                puntoRepository.guardar(punto.copy(codigoQr = codigo))</span>
+<span class="fc" id="L303">                _estado.update { it.copy(guardando = false, guardado = true) }</span>
+<span class="nc" id="L304">            } catch (e: Exception) {</span>
+<span class="nc" id="L305">                _estado.update {</span>
+<span class="nc" id="L306">                    it.copy(guardando = false, mensajeError = e.mensajeParaUsuario(&quot;No se pudo guardar el punto, intenta de nuevo&quot;))</span>
+                }
+            }
+<span class="fc" id="L309">        }</span>
+<span class="fc" id="L310">    }</span>
+
+    companion object {
+        //La Moneda, igual que el mapa cuando no hay ubicación (M-06)
+<span class="fc" id="L314">        private val CENTRO_POR_DEFECTO = Ubicacion(latitud = -33.44294, longitud = -70.65388, altitud = 0.0)</span>
+
+<span class="pc" id="L316">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L317">            initializer {</span>
+<span class="nc" id="L318">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L319">                AdminEditarViewModel(</span>
+<span class="nc" id="L320">                    capsulaRepository = app.container.capsulaRepository,</span>
+                    //la misma instancia que usan la lista del admin y el mapa: lo que se guarda aquí se ve allá
+<span class="nc" id="L322">                    puntoRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L323">                    ubicacionRepository = RepositoriosCompartidos.ubicacion(app),</span>
+                    //la ruta admin/editar?puntoId=... deja el id en el SavedStateHandle; sin él, es un punto nuevo
+<span class="nc" id="L325">                    puntoId = createSavedStateHandle().get&lt;String&gt;(Rutas.ARG_PUNTO_ID),</span>
+<span class="nc" id="L326">                    conectado = app.container.estadoServidor.conectado</span>
+<span class="nc" id="L327">                )</span>
+            }
+<span class="fc" id="L329">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

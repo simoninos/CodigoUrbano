@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FakeComentarioRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.repository</a> &gt; <span class="el_source">FakeComentarioRepository.kt</span></div><h1>FakeComentarioRepository.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.repository
+
+import com.cookingplastic.triskeledu.data.model.Comentario
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import com.cookingplastic.triskeledu.domain.repository.ComentarioRepository
+
+//Versión de prueba: guarda los comentarios en memoria hasta tener Room
+<span class="fc" id="L11">class FakeComentarioRepository(comentariosIniciales: List&lt;Comentario&gt; = emptyList()) : ComentarioRepository {</span>
+
+<span class="fc" id="L13">    private val comentarios = MutableStateFlow(comentariosIniciales)</span>
+
+    override fun comentariosDe(puntoId: String): Flow&lt;List&lt;Comentario&gt;&gt; =
+<span class="fc" id="L16">        comentarios.map { lista -&gt;</span>
+<span class="fc" id="L17">            lista.filter { it.puntoId == puntoId }.sortedByDescending { it.creadoEn }</span>
+<span class="fc" id="L18">        }</span>
+
+    override suspend fun agregar(comentario: Comentario) {
+<span class="fc" id="L21">        comentarios.update { it + comentario }</span>
+<span class="fc" id="L22">    }</span>
+
+    override suspend fun pendientesDe(usuarioId: String): List&lt;Comentario&gt; =
+<span class="pc bpc" id="L25" title="1 of 4 branches missed.">        comentarios.value.filter { it.usuarioId == usuarioId &amp;&amp; !it.sincronizado }</span>
+
+    override suspend fun marcarSincronizados(ids: List&lt;String&gt;) {
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        comentarios.update { lista -&gt; lista.map { if (it.id in ids) it.copy(sincronizado = true) else it } }</span>
+<span class="fc" id="L29">    }</span>
+
+    override suspend fun quitar(id: String) {
+<span class="fc" id="L32">        comentarios.update { lista -&gt; lista.filterNot { it.id == id } }</span>
+<span class="fc" id="L33">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

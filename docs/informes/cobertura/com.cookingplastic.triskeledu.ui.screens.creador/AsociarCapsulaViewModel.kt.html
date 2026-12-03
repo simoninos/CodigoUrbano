@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AsociarCapsulaViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.creador</a> &gt; <span class="el_source">AsociarCapsulaViewModel.kt</span></div><h1>AsociarCapsulaViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.creador
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.creador.GestorCapsulas
+import com.cookingplastic.triskeledu.data.creador.ResultadoCapsula
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.navigation.Rutas
+import com.cookingplastic.triskeledu.domain.rules.ReglaCapsula
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P21: el creador elige una de sus cápsulas para un punto Sin cápsula (CRE-08, RN-28)
+<span class="fc" id="L29">class AsociarCapsulaViewModel(</span>
+<span class="fc" id="L30">    private val puntoId: String,</span>
+    usuarioRepository: UsuarioRepository,
+    capsulaRepository: CapsulaRepository,
+    puntoInteresRepository: PuntoInteresRepository,
+<span class="fc" id="L34">    private val gestorCapsulas: GestorCapsulas</span>
+<span class="fc" id="L35">) : ViewModel() {</span>
+
+<span class="fc" id="L37">    private val _estado = MutableStateFlow(AsociarCapsulaUiState())</span>
+<span class="fc" id="L38">    val estado: StateFlow&lt;AsociarCapsulaUiState&gt; = _estado.asStateFlow()</span>
+
+    private var usuario: Usuario? = null
+
+<span class="fc" id="L42">    init {</span>
+<span class="fc" id="L43">        viewModelScope.launch {</span>
+<span class="fc" id="L44">            combine(usuarioRepository.usuarioActual(), capsulaRepository.capsulas(), puntoInteresRepository.obtenerTodos()) { u, capsulas, puntos -&gt;</span>
+<span class="fc" id="L45">                usuario = u</span>
+<span class="fc" id="L46">                armarAsociar(puntoId, u, capsulas, puntos)</span>
+<span class="fc" id="L47">            }.collect { nuevo -&gt;</span>
+                //se conserva lo que eligió, si sigue siendo elegible
+<span class="fc" id="L49">                _estado.update { actual -&gt;</span>
+<span class="pc bpc" id="L50" title="2 of 8 branches missed.">                    val elegida = actual.elegidaId?.takeIf { id -&gt; nuevo.opciones.any { it.capsula.id == id &amp;&amp; it.elegible } }</span>
+<span class="fc" id="L51">                    nuevo.copy(elegidaId = elegida, asociando = actual.asociando, asociada = actual.asociada, mensajeError = actual.mensajeError)</span>
+                }
+<span class="fc" id="L53">            }</span>
+<span class="nc" id="L54">        }</span>
+<span class="fc" id="L55">    }</span>
+
+    fun onEvent(evento: AsociarCapsulaUiEvent) {
+<span class="fc" id="L58">        when (evento) {</span>
+            //las deshabilitadas no se pueden elegir
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            is AsociarCapsulaUiEvent.OnElegir -&gt;</span>
+<span class="fc bfc" id="L61" title="All 6 branches covered.">                if (_estado.value.opciones.any { it.capsula.id == evento.capsulaId &amp;&amp; it.elegible }) {</span>
+<span class="fc" id="L62">                    _estado.update { it.copy(elegidaId = evento.capsulaId, mensajeError = null) }</span>
+                }
+<span class="fc" id="L64">            AsociarCapsulaUiEvent.OnAsociar -&gt; asociar()</span>
+        }
+<span class="fc" id="L66">    }</span>
+
+    private fun asociar() {
+<span class="fc" id="L69">        val actual = _estado.value</span>
+<span class="fc" id="L70">        val elegida = actual.elegidaId</span>
+<span class="fc" id="L71">        val quien = usuario</span>
+<span class="pc bpc" id="L72" title="3 of 6 branches missed.">        if (!actual.puedeAsociar || elegida == null || quien == null) return</span>
+<span class="fc" id="L73">        _estado.update { it.copy(asociando = true, mensajeError = null) }</span>
+<span class="fc" id="L74">        viewModelScope.launch {</span>
+<span class="fc" id="L75">            when (val resultado = gestorCapsulas.asociar(elegida, puntoId, quien)) {</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">                ResultadoCapsula.Listo -&gt; _estado.update { it.copy(asociando = false, asociada = true) }</span>
+<span class="nc" id="L77">                is ResultadoCapsula.Error -&gt; _estado.update { it.copy(asociando = false, mensajeError = resultado.mensaje) }</span>
+            }
+<span class="fc" id="L79">        }</span>
+<span class="fc" id="L80">    }</span>
+
+    companion object {
+<span class="pc" id="L83">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L84">            initializer {</span>
+<span class="nc" id="L85">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L86">                AsociarCapsulaViewModel(</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">                    puntoId = createSavedStateHandle().get&lt;String&gt;(Rutas.ARG_PUNTO_ID).orEmpty(),</span>
+<span class="nc" id="L88">                    usuarioRepository = app.container.usuarioRepository,</span>
+<span class="nc" id="L89">                    capsulaRepository = app.container.capsulaRepository,</span>
+<span class="nc" id="L90">                    puntoInteresRepository = app.container.puntoInteresRepository,</span>
+<span class="nc" id="L91">                    gestorCapsulas = app.container.gestorCapsulas</span>
+<span class="nc" id="L92">                )</span>
+            }
+<span class="fc" id="L94">        }</span>
+    }
+}
+
+//Arma P21: las cápsulas del usuario, primero las que se pueden elegir. El administrador ve las de todos (RN-28)
+fun armarAsociar(puntoId: String, usuario: Usuario?, capsulas: List&lt;Capsula&gt;, puntos: List&lt;PuntoInteres&gt;): AsociarCapsulaUiState {
+<span class="pc bpc" id="L100" title="1 of 4 branches missed.">    val punto = puntos.find { it.id == puntoId }</span>
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">    if (usuario == null || punto == null) {</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">        return AsociarCapsulaUiState(punto = punto, motivoPunto = if (punto == null) &quot;Este punto ya no existe&quot; else null, cargando = false)</span>
+    }
+<span class="pc bpc" id="L104" title="1 of 6 branches missed.">    val capsulaDelPunto = punto.capsulaId?.let { id -&gt; capsulas.find { it.id == id } }</span>
+<span class="pc bpc" id="L105" title="1 of 4 branches missed.">    val visibles = capsulas.filter { usuario.rol == RolUsuario.ADMINISTRADOR || it.creadorId == usuario.id }</span>
+<span class="fc" id="L106">    val opciones = visibles</span>
+<span class="fc" id="L107">        .map { OpcionCapsula(capsula = it, motivo = ReglaCapsula.motivoNoAsociable(it, usuario, puntos)) }</span>
+<span class="fc" id="L108">        .sortedWith(compareBy&lt;OpcionCapsula&gt; { !it.elegible }.thenBy { it.capsula.titulo })</span>
+<span class="fc" id="L109">    return AsociarCapsulaUiState(</span>
+<span class="fc" id="L110">        punto = punto,</span>
+<span class="fc" id="L111">        motivoPunto = ReglaCapsula.motivoPuntoNoAsociable(punto, capsulaDelPunto),</span>
+<span class="fc" id="L112">        opciones = opciones,</span>
+<span class="fc" id="L113">        cargando = false</span>
+    )
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

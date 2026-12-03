@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FakeCapsulaRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.repository</a> &gt; <span class="el_source">FakeCapsulaRepository.kt</span></div><h1>FakeCapsulaRepository.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.repository
+
+import com.cookingplastic.triskeledu.data.local.DatosPrueba
+import com.cookingplastic.triskeledu.data.model.Capsula
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+
+//Versión de prueba: las mismas cápsulas de DatosPrueba que llenan Room, guardadas en memoria
+<span class="fc" id="L12">class FakeCapsulaRepository(capsulasIniciales: List&lt;Capsula&gt; = DatosPrueba.capsulas) : CapsulaRepository {</span>
+
+<span class="fc" id="L14">    private val lista = MutableStateFlow(capsulasIniciales)</span>
+
+<span class="fc" id="L16">    override fun capsulas(): Flow&lt;List&lt;Capsula&gt;&gt; = lista</span>
+
+<span class="fc bfc" id="L18" title="All 4 branches covered.">    override suspend fun obtenerPorId(id: String): Capsula? = lista.value.find { it.id == id }</span>
+
+<span class="fc" id="L20">    override fun observar(id: String): Flow&lt;Capsula?&gt; = lista.map { capsulas -&gt; capsulas.find { it.id == id } }</span>
+
+    override suspend fun guardar(capsula: Capsula) {
+<span class="fc" id="L23">        lista.update { capsulas -&gt;</span>
+<span class="fc bfc" id="L24" title="All 4 branches covered.">            if (capsulas.any { it.id == capsula.id }) capsulas.map { if (it.id == capsula.id) capsula else it }</span>
+<span class="fc" id="L25">            else capsulas + capsula</span>
+        }
+<span class="fc" id="L27">    }</span>
+
+    override suspend fun eliminar(id: String) {
+<span class="fc" id="L30">        lista.update { capsulas -&gt; capsulas.filterNot { it.id == id } }</span>
+<span class="fc" id="L31">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

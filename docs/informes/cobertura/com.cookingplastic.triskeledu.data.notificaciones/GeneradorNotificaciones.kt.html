@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeneradorNotificaciones.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.notificaciones</a> &gt; <span class="el_source">GeneradorNotificaciones.kt</span></div><h1>GeneradorNotificaciones.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.notificaciones
+
+import com.cookingplastic.triskeledu.data.model.Notificacion
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.model.TipoNotificacion
+import com.cookingplastic.triskeledu.data.model.Usuario
+import com.cookingplastic.triskeledu.data.repository.NotificacionRepository
+import com.cookingplastic.triskeledu.domain.repository.PreferenciasRepository
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+//PER-04 y RN-24: arma las notificaciones locales. Cada una queda en el historial (P16) aunque se descarte del
+//sistema, y respeta los interruptores de Configuración de quien la recibe. En el sistema (AvisoLocal) solo se
+//muestra si la recibe el usuario conectado: en esta simulación todos usan el mismo teléfono
+<span class="fc" id="L20">class GeneradorNotificaciones(</span>
+<span class="fc" id="L21">    private val notificaciones: NotificacionRepository,</span>
+<span class="fc" id="L22">    private val avisoLocal: AvisoLocal,</span>
+<span class="fc" id="L23">    private val usuarioRepository: UsuarioRepository,</span>
+<span class="fc" id="L24">    private val preferenciasRepository: PreferenciasRepository,</span>
+<span class="fc" id="L25">    private val ahora: () -&gt; Long = System::currentTimeMillis,</span>
+<span class="fc" id="L26">    private val zona: ZoneId = ZoneId.systemDefault()</span>
+<span class="fc" id="L27">) {</span>
+    //dos lecturas de GPS casi juntas no deben dejar dos avisos del mismo lugar
+<span class="fc" id="L29">    private val turno = Mutex()</span>
+
+    //&quot;Lugar cercano&quot;: a 200 m o menos de un punto activo sin escanear, como máximo una vez al día por punto
+<span class="fc" id="L32">    suspend fun lugarCercano(usuarioId: String, punto: PuntoInteres, distanciaMetros: Double) = turno.withLock {</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (distanciaMetros &gt; ReglaAvisos.RADIO_CERCANO_METROS) return@withLock</span>
+<span class="fc" id="L34">        val historial = notificaciones.notificacionesDe(usuarioId).first()</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (ReglaAvisos.yaAvisadoHoy(historial, punto.id, ahora(), zona)) return@withLock</span>
+<span class="fc" id="L36">        enviar(</span>
+<span class="fc" id="L37">            usuarioId,</span>
+<span class="fc" id="L38">            TipoNotificacion.LUGAR_CERCANO,</span>
+<span class="fc" id="L39">            titulo = &quot;Lugar cercano&quot;,</span>
+<span class="fc" id="L40">            texto = &quot;Estás a ${distanciaMetros.roundToInt()} m de ${punto.nombre}. ¡Búscalo!&quot;,</span>
+<span class="fc" id="L41">            puntoId = punto.id</span>
+        )
+<span class="fc" id="L43">    }</span>
+
+    //&quot;Logro&quot;: completó un lugar (80 de 80)
+    suspend fun lugarCompletado(usuarioId: String, punto: PuntoInteres) {
+<span class="fc" id="L47">        enviar(</span>
+<span class="fc" id="L48">            usuarioId,</span>
+<span class="fc" id="L49">            TipoNotificacion.LOGRO,</span>
+<span class="fc" id="L50">            titulo = &quot;¡Lugar completado!&quot;,</span>
+<span class="fc" id="L51">            texto = &quot;Terminaste ${punto.nombre}: 80 de 80 puntos.&quot;,</span>
+<span class="fc" id="L52">            puntoId = punto.id</span>
+        )
+<span class="fc" id="L54">    }</span>
+
+    //&quot;Nueva cápsula&quot;: se activó un punto. Les llega a los clientes y creadores que tengan el aviso encendido
+<span class="fc" id="L57">    suspend fun nuevaCapsula(punto: PuntoInteres) {</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        usuarioRepository.todos().filter { it.rol != RolUsuario.ADMINISTRADOR }.forEach { usuario -&gt;</span>
+<span class="fc" id="L59">            enviar(</span>
+<span class="fc" id="L60">                usuario.id,</span>
+<span class="fc" id="L61">                TipoNotificacion.NUEVA_CAPSULA,</span>
+<span class="fc" id="L62">                titulo = &quot;Nueva cápsula disponible&quot;,</span>
+<span class="fc" id="L63">                texto = &quot;${punto.nombre} ya tiene su cápsula sobre IA.&quot;,</span>
+<span class="fc" id="L64">                puntoId = punto.id,</span>
+<span class="fc" id="L65">                capsulaId = punto.capsulaId</span>
+            )
+<span class="fc" id="L67">        }</span>
+<span class="fc" id="L68">    }</span>
+
+    //Al administrador: alguien pidió ser creador (ACC-07)
+<span class="nc" id="L71">    suspend fun nuevaSolicitud(solicitante: Usuario) {</span>
+<span class="nc" id="L72">        administradores().forEach { admin -&gt;</span>
+<span class="nc" id="L73">            enviar(</span>
+<span class="nc" id="L74">                admin.id,</span>
+<span class="nc" id="L75">                TipoNotificacion.SOLICITUD,</span>
+<span class="nc" id="L76">                titulo = &quot;Nueva solicitud de creador&quot;,</span>
+<span class="nc" id="L77">                texto = &quot;${solicitante.username} pidió ser creador de contenido.&quot;</span>
+            )
+<span class="nc" id="L79">        }</span>
+<span class="nc" id="L80">    }</span>
+
+    //Al administrador: un creador asoció una cápsula y el punto quedó Inactivo, listo para activarlo (RN-28)
+<span class="fc" id="L83">    suspend fun puntoListo(punto: PuntoInteres, creador: Usuario) {</span>
+<span class="fc" id="L84">        administradores().forEach { admin -&gt;</span>
+<span class="fc" id="L85">            enviar(</span>
+<span class="fc" id="L86">                admin.id,</span>
+<span class="fc" id="L87">                TipoNotificacion.PUNTO_LISTO,</span>
+<span class="fc" id="L88">                titulo = &quot;Punto listo para activar&quot;,</span>
+<span class="fc" id="L89">                texto = &quot;${creador.username} asignó una cápsula a ${punto.nombre}. Está Inactivo.&quot;,</span>
+<span class="fc" id="L90">                puntoId = punto.id,</span>
+<span class="fc" id="L91">                capsulaId = punto.capsulaId</span>
+            )
+<span class="fc" id="L93">        }</span>
+<span class="fc" id="L94">    }</span>
+
+    //EXC-08: el servidor no aceptó un escaneo hecho sin conexión y se quitaron sus puntos
+    suspend fun visitaRechazada(usuarioId: String, punto: PuntoInteres?, puntoId: String, puntosQuitados: Int, motivo: String) {
+<span class="fc" id="L98">        enviar(</span>
+<span class="fc" id="L99">            usuarioId,</span>
+<span class="fc" id="L100">            TipoNotificacion.SISTEMA,</span>
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">            titulo = &quot;No pudimos validar tu visita a ${punto?.nombre ?: &quot;un lugar&quot;}&quot;,</span>
+<span class="fc" id="L102">            texto = &quot;$motivo. Quitamos sus $puntosQuitados puntos; el resto de tu progreso se mantiene.&quot;,</span>
+<span class="pc bpc" id="L103" title="2 of 4 branches missed.">            puntoId = puntoId.takeIf { punto != null }</span>
+        )
+<span class="fc" id="L105">    }</span>
+
+    //el servidor no aceptó un comentario escrito sin conexión
+    suspend fun comentarioRechazado(usuarioId: String, punto: PuntoInteres?, motivo: String) {
+<span class="fc" id="L109">        enviar(</span>
+<span class="fc" id="L110">            usuarioId,</span>
+<span class="fc" id="L111">            TipoNotificacion.SISTEMA,</span>
+<span class="fc" id="L112">            titulo = &quot;No pudimos publicar tu comentario&quot;,</span>
+<span class="pc bpc" id="L113" title="2 of 4 branches missed.">            texto = &quot;$motivo${punto?.let { &quot; (${it.nombre})&quot; } ?: &quot;&quot;}. Puedes escribirlo de nuevo.&quot;,</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">            puntoId = punto?.id</span>
+        )
+<span class="fc" id="L116">    }</span>
+
+<span class="fc" id="L118">    private suspend fun administradores(): List&lt;Usuario&gt; =</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        usuarioRepository.todos().filter { it.rol == RolUsuario.ADMINISTRADOR }</span>
+
+<span class="fc" id="L121">    private suspend fun enviar(</span>
+        usuarioId: String,
+        tipo: TipoNotificacion,
+        titulo: String,
+        texto: String,
+<span class="nc" id="L126">        puntoId: String? = null,</span>
+<span class="fc" id="L127">        capsulaId: String? = null</span>
+    ) {
+        //el interruptor apagado significa que no quiere este aviso: ni en el sistema ni en el historial
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (!ReglaAvisos.permitido(tipo, preferenciasRepository.preferenciasDe(usuarioId))) return</span>
+<span class="fc" id="L131">        notificaciones.insertar(</span>
+<span class="fc" id="L132">            Notificacion(usuarioId = usuarioId, tipo = tipo, titulo = titulo, texto = texto, puntoId = puntoId, capsulaId = capsulaId, creadaEn = ahora())</span>
+        )
+        //EXC-03: sin permiso AvisoLocal no muestra nada, pero ya quedó en el historial
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">        if (usuarioRepository.usuarioActual().first()?.id == usuarioId) avisoLocal.mostrar(tipo, titulo, texto)</span>
+<span class="fc" id="L136">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

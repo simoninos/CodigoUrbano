@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistroViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.login</a> &gt; <span class="el_source">RegistroViewModel.kt</span></div><h1>RegistroViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.login
+
+import com.cookingplastic.triskeledu.data.remoto.ErrorBackend
+import com.cookingplastic.triskeledu.data.remoto.mensajeParaUsuario
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.notificaciones.GeneradorNotificaciones
+import com.cookingplastic.triskeledu.domain.repository.UsuarioRepository
+import com.cookingplastic.triskeledu.domain.rules.Validaciones
+import com.cookingplastic.triskeledu.domain.rules.primerCampoConError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//Mismo esquema que SesionViewModel, pero sin init: el registro no necesita escuchar la sesión
+<span class="fc" id="L22">class RegistroViewModel(</span>
+<span class="fc" id="L23">    private val usuarioRepository: UsuarioRepository,</span>
+    //RN-24: si pide ser creador, se avisa a los administradores
+<span class="fc" id="L25">    private val avisos: GeneradorNotificaciones? = null</span>
+<span class="fc" id="L26">) : ViewModel() {</span>
+
+<span class="fc" id="L28">    private val _estado = MutableStateFlow(RegistroUiState())</span>
+<span class="fc" id="L29">    val estado: StateFlow&lt;RegistroUiState&gt; = _estado.asStateFlow()</span>
+
+    fun onEvent(evento: RegistroUiEvent) {
+<span class="fc" id="L32">        when (evento) {</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            is RegistroUiEvent.OnUsernameChange -&gt; _estado.update {</span>
+<span class="fc" id="L34">                it.copy(</span>
+<span class="fc" id="L35">                    username = evento.valor,</span>
+<span class="fc" id="L36">                    errorUsername = Validaciones.validarUsername(evento.valor.trim()),</span>
+<span class="fc" id="L37">                    mensajeError = null</span>
+<span class="fc" id="L38">                )</span>
+            }
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            is RegistroUiEvent.OnCorreoChange -&gt; _estado.update {</span>
+<span class="fc" id="L41">                it.copy(</span>
+<span class="fc" id="L42">                    correo = evento.valor,</span>
+<span class="fc" id="L43">                    errorCorreo = Validaciones.validarCorreo(evento.valor.trim()),</span>
+<span class="fc" id="L44">                    mensajeError = null</span>
+<span class="fc" id="L45">                )</span>
+            }
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            is RegistroUiEvent.OnClaveChange -&gt; _estado.update {</span>
+<span class="fc" id="L48">                it.copy(</span>
+<span class="fc" id="L49">                    clave = evento.valor,</span>
+<span class="fc" id="L50">                    errorClave = Validaciones.validarClaveRegistro(evento.valor),</span>
+                    //si ya escribió la repetida, se vuelve a comparar con la clave nueva
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">                    errorRepetirClave = if (it.repetirClave.isEmpty()) null</span>
+<span class="nc" id="L53">                    else Validaciones.validarRepetirClave(evento.valor, it.repetirClave),</span>
+<span class="fc" id="L54">                    mensajeError = null</span>
+<span class="fc" id="L55">                )</span>
+            }
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            is RegistroUiEvent.OnRepetirClaveChange -&gt; _estado.update {</span>
+<span class="fc" id="L58">                it.copy(</span>
+<span class="fc" id="L59">                    repetirClave = evento.valor,</span>
+<span class="fc" id="L60">                    errorRepetirClave = Validaciones.validarRepetirClave(it.clave, evento.valor),</span>
+<span class="fc" id="L61">                    mensajeError = null</span>
+<span class="fc" id="L62">                )</span>
+            }
+            //si desmarca la casilla aparece &quot;Debes aceptar los términos&quot;
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            is RegistroUiEvent.OnTerminosChange -&gt; _estado.update {</span>
+<span class="fc" id="L66">                it.copy(</span>
+<span class="fc" id="L67">                    aceptaTerminos = evento.valor,</span>
+<span class="fc" id="L68">                    errorTerminos = Validaciones.validarTerminos(evento.valor)</span>
+<span class="fc" id="L69">                )</span>
+            }
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            is RegistroUiEvent.OnQuiereSerCreadorChange -&gt; _estado.update { it.copy(quiereSerCreador = evento.valor) }</span>
+<span class="fc" id="L72">            RegistroUiEvent.OnRegistrar -&gt; registrar()</span>
+        }
+<span class="fc" id="L74">    }</span>
+
+    //RN-18 (ACC-03): calcula el error de cada campo, también de los vacíos que no se han tocado
+    private fun revisarTodo(actual: RegistroUiState): RegistroUiState {
+<span class="fc" id="L78">        val username = actual.username.trim()</span>
+<span class="fc bfc" id="L79" title="All 4 branches covered.">        val errorUsername = if (username.isEmpty()) &quot;El nombre de usuario es obligatorio&quot; else Validaciones.validarUsername(username)</span>
+<span class="fc" id="L80">        val errorCorreo = Validaciones.validarCorreo(actual.correo.trim())</span>
+<span class="fc" id="L81">        val errorClave = Validaciones.validarClaveRegistro(actual.clave)</span>
+<span class="fc bfc" id="L82" title="All 4 branches covered.">        val errorRepetir = if (actual.repetirClave.isEmpty()) &quot;Repite tu contraseña&quot;</span>
+<span class="fc" id="L83">            else Validaciones.validarRepetirClave(actual.clave, actual.repetirClave)</span>
+<span class="fc" id="L84">        val errorTerminos = Validaciones.validarTerminos(actual.aceptaTerminos)</span>
+<span class="fc" id="L85">        return actual.copy(</span>
+<span class="fc" id="L86">            errorUsername = errorUsername,</span>
+<span class="fc" id="L87">            errorCorreo = errorCorreo,</span>
+<span class="fc" id="L88">            errorClave = errorClave,</span>
+<span class="fc" id="L89">            errorRepetirClave = errorRepetir,</span>
+<span class="fc" id="L90">            errorTerminos = errorTerminos,</span>
+<span class="fc" id="L91">            campoConError = primerCampoConError(</span>
+<span class="fc" id="L92">                CampoRegistro.USERNAME to errorUsername,</span>
+<span class="fc" id="L93">                CampoRegistro.CORREO to errorCorreo,</span>
+<span class="fc" id="L94">                CampoRegistro.CLAVE to errorClave,</span>
+<span class="fc" id="L95">                CampoRegistro.REPETIR_CLAVE to errorRepetir,</span>
+<span class="fc" id="L96">                CampoRegistro.TERMINOS to errorTerminos</span>
+            )
+        )
+    }
+
+    private fun registrar() {
+        //se revisa otra vez porque la tecla &quot;Listo&quot; también llama a registrar
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (_estado.value.cargando) return</span>
+<span class="fc" id="L104">        val actual = revisarTodo(_estado.value)</span>
+        //con errores: se muestran todos, el foco va al primero y no se crea la cuenta
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (actual.campoConError != null) {</span>
+<span class="fc" id="L107">            _estado.update { actual.copy(intentoEnvio = it.intentoEnvio + 1) }</span>
+<span class="fc" id="L108">            return</span>
+        }
+
+        //se recortan una vez y se usan iguales en todo el registro
+<span class="fc" id="L112">        val username = actual.username.trim()</span>
+        //el correo se guarda en minúsculas: así Camila@... y camila@... son la misma cuenta
+<span class="fc" id="L114">        val correo = actual.correo.trim().lowercase()</span>
+
+<span class="fc" id="L116">        viewModelScope.launch {</span>
+<span class="fc" id="L117">            _estado.update { it.copy(cargando = true, mensajeError = null) }</span>
+<span class="fc" id="L118">            try {</span>
+                //se le pregunta al repositorio porque Validaciones no conoce a los usuarios guardados
+<span class="fc" id="L120">                val usernameOcupado = usuarioRepository.existeUsername(username)</span>
+<span class="fc" id="L121">                val correoOcupado = usuarioRepository.existeCorreo(correo)</span>
+
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">                if (usernameOcupado || correoOcupado) {</span>
+                    //el error queda bajo el campo que hay que cambiar; el otro conserva el que tenía
+<span class="fc" id="L125">                    _estado.update {</span>
+<span class="fc" id="L126">                        it.copy(</span>
+<span class="fc" id="L127">                            cargando = false,</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">                            errorUsername = if (usernameOcupado) &quot;Ese nombre ya está en uso&quot; else it.errorUsername,</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">                            errorCorreo = if (correoOcupado) &quot;Ese correo ya está registrado&quot; else it.errorCorreo</span>
+<span class="fc" id="L130">                        )</span>
+                    }
+                } else {
+                    //la versión de los términos la manda el ViewModel y la fecha la pone el repositorio
+<span class="fc" id="L134">                    val nuevo = usuarioRepository.registrar(username, correo, actual.clave, VERSION_TERMINOS, actual.quiereSerCreador)</span>
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">                    if (actual.quiereSerCreador) runCatching { avisos?.nuevaSolicitud(nuevo) }</span>
+                    //se inicia sesión al tiro para que no tenga que escribir todo de nuevo en el Login.
+                    //Si pidió ser creador no se inicia: la cuenta queda en revisión (RN-29)
+<span class="fc bfc" id="L138" title="All 2 branches covered.">                    if (!actual.quiereSerCreador) usuarioRepository.iniciarSesion(correo, actual.clave)</span>
+<span class="fc" id="L139">                    _estado.update { it.copy(cargando = false, registrado = true) }</span>
+                }
+<span class="nc" id="L141">            } catch (e: ErrorBackend) {</span>
+                //BKD-02: ms-usuarios es quien sabe si el nombre o el correo ya existen (409 con el campo)
+<span class="nc" id="L143">                _estado.update {</span>
+<span class="nc" id="L144">                    it.copy(</span>
+<span class="nc" id="L145">                        cargando = false,</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">                        errorUsername = e.campos[&quot;username&quot;] ?: it.errorUsername,</span>
+<span class="nc bnc" id="L147" title="All 2 branches missed.">                        errorCorreo = e.campos[&quot;correo&quot;] ?: it.errorCorreo,</span>
+<span class="nc bnc" id="L148" title="All 2 branches missed.">                        errorClave = e.campos[&quot;clave&quot;] ?: it.errorClave,</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">                        mensajeError = if (e.campos.isEmpty()) e.message else null</span>
+<span class="nc" id="L150">                    )</span>
+                }
+<span class="nc" id="L152">            } catch (e: Exception) {</span>
+<span class="nc" id="L153">                _estado.update {</span>
+<span class="nc" id="L154">                    it.copy(cargando = false, mensajeError = e.mensajeParaUsuario(&quot;No se pudo crear la cuenta, intenta de nuevo&quot;))</span>
+                }
+            }
+<span class="fc" id="L157">        }</span>
+<span class="fc" id="L158">    }</span>
+
+    companion object {
+        //const val es un valor fijo. Si cambian los términos, se actualiza solo aquí
+        //1.1: agrega la ubicación en segundo plano para &quot;Lugar cercano&quot; (RNF-03)
+        const val VERSION_TERMINOS = &quot;1.1&quot;
+
+<span class="pc" id="L165">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L166">            initializer {</span>
+<span class="nc" id="L167">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L168">                RegistroViewModel(app.container.usuarioRepository, app.container.generadorNotificaciones)</span>
+            }
+<span class="fc" id="L170">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

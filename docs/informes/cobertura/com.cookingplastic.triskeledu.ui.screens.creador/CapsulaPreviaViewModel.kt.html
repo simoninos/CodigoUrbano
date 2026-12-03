@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CapsulaPreviaViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.creador</a> &gt; <span class="el_source">CapsulaPreviaViewModel.kt</span></div><h1>CapsulaPreviaViewModel.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.creador
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cookingplastic.triskeledu.TriskeleduApp
+import com.cookingplastic.triskeledu.data.creador.GestorCapsulas
+import com.cookingplastic.triskeledu.data.creador.ResultadoCapsula
+import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
+import com.cookingplastic.triskeledu.navigation.Rutas
+import com.cookingplastic.triskeledu.domain.rules.ValidacionCapsula
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+//P18-B: decide si se puede publicar. Solo se publica un video que el reproductor alcanzó a cargar
+//(así se sabe que el archivo es público) y que dura 3 minutos o menos (RN-26)
+<span class="fc" id="L23">class CapsulaPreviaViewModel(</span>
+<span class="fc" id="L24">    private val capsulaId: String,</span>
+    capsulaRepository: CapsulaRepository,
+<span class="fc" id="L26">    private val gestorCapsulas: GestorCapsulas</span>
+<span class="fc" id="L27">) : ViewModel() {</span>
+
+<span class="fc" id="L29">    private val _estado = MutableStateFlow(CapsulaPreviaUiState())</span>
+<span class="fc" id="L30">    val estado: StateFlow&lt;CapsulaPreviaUiState&gt; = _estado.asStateFlow()</span>
+
+<span class="fc" id="L32">    init {</span>
+<span class="fc" id="L33">        viewModelScope.launch {</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            capsulaRepository.observar(capsulaId).collect { capsula -&gt; _estado.update { it.copy(estadoCapsula = capsula?.estado) } }</span>
+<span class="nc" id="L35">        }</span>
+<span class="fc" id="L36">    }</span>
+
+    fun onEvent(evento: CapsulaPreviaUiEvent) {
+<span class="fc" id="L39">        when (evento) {</span>
+<span class="fc" id="L40">            is CapsulaPreviaUiEvent.OnPublicar -&gt; publicar(evento.videoCargado, evento.duracionMs)</span>
+        }
+<span class="fc" id="L42">    }</span>
+
+    private fun publicar(videoCargado: Boolean, duracionMs: Long) {
+<span class="fc" id="L45">        val motivo = motivoNoPublicarVideo(videoCargado, duracionMs)</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (motivo != null) {</span>
+<span class="fc" id="L47">            _estado.update { it.copy(mensajeError = motivo) }</span>
+<span class="fc" id="L48">            return</span>
+        }
+<span class="fc" id="L50">        _estado.update { it.copy(publicando = true, mensajeError = null) }</span>
+<span class="fc" id="L51">        viewModelScope.launch {</span>
+<span class="fc" id="L52">            when (val resultado = gestorCapsulas.publicar(capsulaId)) {</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                ResultadoCapsula.Listo -&gt; _estado.update { it.copy(publicando = false, publicada = true) }</span>
+<span class="fc" id="L54">                is ResultadoCapsula.Error -&gt; _estado.update { it.copy(publicando = false, mensajeError = resultado.mensaje) }</span>
+            }
+<span class="fc" id="L56">        }</span>
+<span class="fc" id="L57">    }</span>
+
+    companion object {
+<span class="pc" id="L60">        val Factory: ViewModelProvider.Factory = viewModelFactory {</span>
+<span class="fc" id="L61">            initializer {</span>
+<span class="nc" id="L62">                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TriskeleduApp</span>
+<span class="nc" id="L63">                CapsulaPreviaViewModel(</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">                    capsulaId = createSavedStateHandle().get&lt;String&gt;(Rutas.ARG_CAPSULA_ID).orEmpty(),</span>
+<span class="nc" id="L65">                    capsulaRepository = app.container.capsulaRepository,</span>
+<span class="nc" id="L66">                    gestorCapsulas = app.container.gestorCapsulas</span>
+<span class="nc" id="L67">                )</span>
+            }
+<span class="fc" id="L69">        }</span>
+    }
+}
+
+//CRE-03: null si el video sirve para publicar. Se da un segundo de margen por cómo redondea el reproductor
+<span class="fc" id="L74">fun motivoNoPublicarVideo(videoCargado: Boolean, duracionMs: Long): String? = when {</span>
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">    !videoCargado || duracionMs &lt;= 0 -&gt; &quot;Espera a que el video cargue para confirmar que el enlace funciona&quot;</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">    duracionMs &gt; (ValidacionCapsula.DURACION_MAXIMA + 1) * 1000L -&gt; &quot;El video dura más de 3 minutos: acórtalo antes de publicarlo&quot;</span>
+<span class="fc" id="L77">    else -&gt; null</span>
+<span class="fc" id="L78">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

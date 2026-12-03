@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DireccionServidor.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.remoto</a> &gt; <span class="el_source">DireccionServidor.kt</span></div><h1>DireccionServidor.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.remoto
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.util.concurrent.TimeUnit
+
+//BKD-01: la dirección del API Gateway. Ya no se escribe: en modo Local es el computador de la app (10.0.2.2 desde
+//el emulador o localhost con adb reverse) y, al desactivarlo, DetectorServidor la busca sola en la red.
+//La última que funcionó queda guardada. Sin nada guardado se usa la de BuildConfig.
+//leer y guardar son lambdas para probarla sin Android (en la app, SharedPreferences)
+<span class="fc" id="L21">class DireccionServidor(</span>
+    porDefecto: String,
+<span class="fc" id="L23">    private val leer: () -&gt; String?,</span>
+<span class="fc" id="L24">    private val guardar: (String?) -&gt; Unit,</span>
+    //&quot;local&quot; o &quot;auto&quot;; sin nada guardado parte en Local
+<span class="fc" id="L26">    private val leerModo: () -&gt; String? = { null },</span>
+<span class="pc" id="L27">    private val guardarModo: (String?) -&gt; Unit = {}</span>
+<span class="fc" id="L28">) {</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">    val deFabrica: HttpUrl = requireNotNull(normalizar(porDefecto)) { &quot;URL_BACKEND no es una dirección válida&quot; }</span>
+
+<span class="fc bfc" id="L31" title="All 4 branches covered.">    private val _actual = MutableStateFlow(leer()?.let(::normalizar) ?: deFabrica)</span>
+<span class="fc" id="L32">    val actual: StateFlow&lt;HttpUrl&gt; = _actual.asStateFlow()</span>
+
+<span class="fc bfc" id="L34" title="All 2 branches covered.">    private val _modoLocal = MutableStateFlow(leerModo() != MODO_AUTO)</span>
+<span class="fc" id="L35">    val modoLocal: StateFlow&lt;Boolean&gt; = _modoLocal.asStateFlow()</span>
+
+<span class="fc" id="L37">    fun usarLocal(url: HttpUrl = deFabrica) {</span>
+<span class="fc" id="L38">        guardarModo(MODO_LOCAL)</span>
+<span class="fc" id="L39">        _modoLocal.value = true</span>
+<span class="fc" id="L40">        cambiar(url)</span>
+<span class="fc" id="L41">    }</span>
+
+    //se apaga Local; la dirección cambia cuando el detector encuentra el gateway
+    fun desactivarLocal() {
+<span class="fc" id="L45">        guardarModo(MODO_AUTO)</span>
+<span class="fc" id="L46">        _modoLocal.value = false</span>
+<span class="fc" id="L47">    }</span>
+
+    fun usarDetectada(url: HttpUrl) {
+<span class="fc" id="L50">        desactivarLocal()</span>
+<span class="fc" id="L51">        cambiar(url)</span>
+<span class="fc" id="L52">    }</span>
+
+    fun cambiar(url: HttpUrl) {
+<span class="fc" id="L55">        guardar(url.toString())</span>
+<span class="fc" id="L56">        _actual.value = url</span>
+<span class="fc" id="L57">    }</span>
+
+    fun restablecer() {
+<span class="fc" id="L60">        guardar(null)</span>
+<span class="fc" id="L61">        _actual.value = deFabrica</span>
+<span class="fc" id="L62">    }</span>
+
+    companion object {
+        const val PUERTO_GATEWAY = 8090
+        //el gateway del backend escucha en el 8090; el 8080 queda por las versiones anteriores
+<span class="fc" id="L67">        val PUERTOS_GATEWAY = listOf(8090, 8080)</span>
+        const val MODO_LOCAL = &quot;local&quot;
+        const val MODO_AUTO = &quot;auto&quot;
+
+        //Modo Local: el backend corre en el mismo computador que la app. Primero la de fábrica y después el
+        //computador visto desde el emulador (10.0.2.2) y localhost (teléfono con adb reverse), en los dos puertos
+        fun candidatosLocales(deFabrica: HttpUrl): List&lt;HttpUrl&gt; =
+<span class="fc" id="L74">            (listOf(deFabrica) + listOf(&quot;10.0.2.2&quot;, &quot;localhost&quot;).flatMap { anfitrion -&gt;</span>
+<span class="fc" id="L75">                PUERTOS_GATEWAY.map { puerto -&gt; &quot;http://$anfitrion:$puerto/&quot;.toHttpUrl() }</span>
+<span class="fc" id="L76">            }).distinct()</span>
+
+        //Acepta lo que alguien escribiría en la demo: &quot;192.168.43.10&quot;, &quot;192.168.43.10:8080&quot; o
+        //&quot;http://192.168.43.10:8080/&quot;. Sin puerto se usa el del gateway. Devuelve null si no es una dirección
+        fun normalizar(texto: String): HttpUrl? {
+<span class="fc" id="L81">            val limpio = texto.trim()</span>
+<span class="fc bfc" id="L82" title="All 6 branches covered.">            if (limpio.isEmpty() || limpio.any { it.isWhitespace() }) return null</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            val conEsquema = if (&quot;://&quot; in limpio) limpio else &quot;http://$limpio&quot;</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            val url = conEsquema.toHttpUrlOrNull() ?: return null</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">            if (url.host.isBlank()) return null</span>
+            //HttpUrl pone 80 si no viene el puerto: se mira el texto para saber si lo escribieron
+<span class="fc" id="L87">            val anfitrion = conEsquema.substringAfter(&quot;://&quot;).substringBefore('/')</span>
+<span class="fc" id="L88">            val traePuerto = Regex(&quot;&quot;&quot;:\d+$&quot;&quot;&quot;).containsMatchIn(anfitrion)</span>
+<span class="fc" id="L89">            return url.newBuilder()</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                .apply { if (!traePuerto) port(PUERTO_GATEWAY) }</span>
+<span class="fc" id="L91">                .encodedPath(&quot;/&quot;)</span>
+<span class="fc" id="L92">                .query(null)</span>
+<span class="fc" id="L93">                .fragment(null)</span>
+<span class="fc" id="L94">                .build()</span>
+        }
+
+        //Pregunta /actuator/health al gateway, con poco tiempo de espera: para el botón &quot;Probar&quot; de P01
+<span class="fc" id="L98">        suspend fun responde(url: HttpUrl, cliente: OkHttpClient = clienteRapido): Boolean = withContext(Dispatchers.IO) {</span>
+<span class="fc" id="L99">            runCatching {</span>
+<span class="pc" id="L100">                cliente.newCall(Request.Builder().url(url.resolve(&quot;actuator/health&quot;)!!).build()).execute().use { it.isSuccessful }</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            }.getOrDefault(false)</span>
+<span class="fc" id="L102">        }</span>
+
+<span class="fc" id="L104">        private val clienteRapido by lazy {</span>
+<span class="fc" id="L105">            OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).build()</span>
+        }
+    }
+}
+
+//Cambia el esquema, la IP y el puerto de cada petición por los de la dirección guardada en ese momento.
+//Así la dirección se cambia sin reiniciar la app ni volver a crear Retrofit
+<span class="fc" id="L112">class InterceptorServidor(private val direccion: () -&gt; HttpUrl) : Interceptor {</span>
+    override fun intercept(chain: Interceptor.Chain): Response {
+<span class="fc" id="L114">        val base = direccion()</span>
+<span class="fc" id="L115">        val pedida = chain.request()</span>
+<span class="fc" id="L116">        val url = pedida.url.newBuilder().scheme(base.scheme).host(base.host).port(base.port).build()</span>
+<span class="fc" id="L117">        return chain.proceed(pedida.newBuilder().url(url).build())</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

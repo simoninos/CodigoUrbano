@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReglaSincronizacion.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.data.simulacion</a> &gt; <span class="el_source">ReglaSincronizacion.kt</span></div><h1>ReglaSincronizacion.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.data.simulacion
+
+import com.cookingplastic.triskeledu.data.location.distanciaEnMetros
+import com.cookingplastic.triskeledu.data.model.Comentario
+import com.cookingplastic.triskeledu.data.model.ProgresoPunto
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+import com.cookingplastic.triskeledu.data.sincronizacion.MotivoRechazo
+import com.cookingplastic.triskeledu.data.sincronizacion.RespuestaRegistro
+import com.cookingplastic.triskeledu.domain.rules.RADIO_ESCANEO_METROS
+import com.cookingplastic.triskeledu.domain.rules.ValidacionComentario
+
+//SIM-03: las revisiones que haría el backend al recibir lo guardado sin conexión. Solo lógica: se prueban sin Android
+object ReglaSincronizacion {
+
+    //ESC-02 y EXC-08: un escaneo pasa si se hizo a 100 m o menos del punto y el usuario no tiene ya ese lugar.
+    //confirmados son las filas que el servidor ya aceptó antes (sincronizado = true)
+    fun revisarEscaneos(
+        pendientes: List&lt;ProgresoPunto&gt;,
+        confirmados: List&lt;ProgresoPunto&gt;,
+        puntos: Map&lt;String, PuntoInteres&gt;
+    ): List&lt;RespuestaRegistro&gt; {
+        //usuario y lugar que ya tienen una fila aceptada; se va llenando para detectar duplicados entre los pendientes
+<span class="fc" id="L23">        val idsPendientes = pendientes.map { it.id }.toSet()</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        val registrados = confirmados.filter { it.id !in idsPendientes }.map { it.usuarioId to it.puntoId }.toMutableSet()</span>
+<span class="fc" id="L25">        return pendientes.sortedBy { it.escaneadoEn }.map { escaneo -&gt;</span>
+<span class="fc" id="L26">            val punto = puntos[escaneo.puntoId]</span>
+<span class="fc" id="L27">            val motivo = when {</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">                punto == null -&gt; MotivoRechazo.LUGAR_DESCONOCIDO</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">                (escaneo.usuarioId to escaneo.puntoId) in registrados -&gt; MotivoRechazo.DUPLICADO</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">                distanciaEnMetros(escaneo.escaneoUbicacion, punto.ubicacion) &gt; RADIO_ESCANEO_METROS -&gt; MotivoRechazo.LEJOS</span>
+<span class="fc" id="L31">                else -&gt; null</span>
+            }
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            if (motivo == null) registrados += escaneo.usuarioId to escaneo.puntoId</span>
+<span class="fc" id="L34">            RespuestaRegistro(escaneo.id, motivo)</span>
+        }
+    }
+
+    //un comentario pasa si cumple RN-18 (1 a 280 caracteres) y su lugar existe
+    fun revisarComentarios(pendientes: List&lt;Comentario&gt;, puntos: Map&lt;String, PuntoInteres&gt;): List&lt;RespuestaRegistro&gt; =
+<span class="fc" id="L40">        pendientes.map { comentario -&gt;</span>
+<span class="fc" id="L41">            val motivo = when {</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">                puntos[comentario.puntoId] == null -&gt; MotivoRechazo.LUGAR_DESCONOCIDO</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                ValidacionComentario.validar(comentario.texto) != null -&gt; MotivoRechazo.TEXTO_INVALIDO</span>
+<span class="fc" id="L44">                else -&gt; null</span>
+            }
+<span class="fc" id="L46">            RespuestaRegistro(comentario.id, motivo)</span>
+<span class="fc" id="L47">        }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

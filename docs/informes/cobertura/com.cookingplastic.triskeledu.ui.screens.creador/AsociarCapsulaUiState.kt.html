@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AsociarCapsulaUiState.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.cookingplastic.triskeledu.ui.screens.creador</a> &gt; <span class="el_source">AsociarCapsulaUiState.kt</span></div><h1>AsociarCapsulaUiState.kt</h1><pre class="source lang-java linenums">package com.cookingplastic.triskeledu.ui.screens.creador
+
+import com.cookingplastic.triskeledu.data.model.Capsula
+import com.cookingplastic.triskeledu.data.model.PuntoInteres
+
+//Una cápsula del creador en P21: motivo = null si se puede elegir; si no, por qué está deshabilitada
+<span class="fc" id="L7">data class OpcionCapsula(</span>
+<span class="fc" id="L8">    val capsula: Capsula,</span>
+<span class="fc" id="L9">    val motivo: String?</span>
+) {
+    val elegible: Boolean
+<span class="fc bfc" id="L12" title="All 2 branches covered.">        get() = motivo == null</span>
+}
+
+//P21 · Asociar cápsula a un punto (CRE-08)
+<span class="fc" id="L16">data class AsociarCapsulaUiState(</span>
+<span class="pc" id="L17">    val punto: PuntoInteres? = null,</span>
+    //RN-28: si el punto ya no está Sin cápsula, no se puede asociar nada
+<span class="fc" id="L19">    val motivoPunto: String? = null,</span>
+<span class="fc" id="L20">    val opciones: List&lt;OpcionCapsula&gt; = emptyList(),</span>
+<span class="fc" id="L21">    val elegidaId: String? = null,</span>
+<span class="fc" id="L22">    val asociando: Boolean = false,</span>
+    //asociada: la pantalla vuelve al mapa
+<span class="fc" id="L24">    val asociada: Boolean = false,</span>
+<span class="fc" id="L25">    val mensajeError: String? = null,</span>
+<span class="pc" id="L26">    val cargando: Boolean = true</span>
+<span class="fc" id="L27">) {</span>
+    val puedeAsociar: Boolean
+<span class="pc bpc" id="L29" title="3 of 10 branches missed.">        get() = motivoPunto == null &amp;&amp; opciones.any { it.capsula.id == elegidaId &amp;&amp; it.elegible } &amp;&amp; !asociando</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
