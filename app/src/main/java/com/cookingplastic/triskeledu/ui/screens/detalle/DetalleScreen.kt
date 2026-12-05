@@ -51,6 +51,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -688,18 +690,24 @@ private fun ResumenWikipedia(resumen: ResumenLugar?, cargando: Boolean, noDispon
                 }
                 resumen != null -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     resumen.imagenUrl?.let { url ->
-                        AsyncImage(
-                            model = url,
-                            contentDescription = resumen.titulo,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp))
-                        )
+                        // Si la imagen no carga, se quita para que no quede un hueco a la izquierda del texto
+                        var imagenFallo by remember(url) { mutableStateOf(false) }
+                        if (!imagenFallo) {
+                            AsyncImage(
+                                model = url,
+                                contentDescription = resumen.titulo,
+                                contentScale = ContentScale.Crop,
+                                onError = { imagenFallo = true },
+                                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp))
+                            )
+                        }
                     }
                     Text(
                         text = resumen.extracto,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 8
+                        maxLines = 8,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 noDisponible -> Text(
