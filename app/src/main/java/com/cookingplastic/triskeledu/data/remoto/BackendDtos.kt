@@ -237,3 +237,6 @@ data class RespuestaRegistroDto(val id: String, val aceptado: Boolean, val motiv
 data class FilaRankingDto(val posicion: Int, val usuarioId: String, val username: String?, val puntos: Int)
 
 data class RankingDto(val periodo: String, val filas: List<FilaRankingDto>, val miPosicion: FilaRankingDto?)
+
+//ADM-03: respuesta de POST /api/puntos/imagenes, por ejemplo "/api/puntos/imagenes/<id>.webp"
+data class ImagenSubidaDto(val ruta: String)

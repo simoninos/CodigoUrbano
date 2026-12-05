@@ -7,6 +7,9 @@ import com.cookingplastic.triskeledu.domain.repository.CapsulaRepository
 import com.cookingplastic.triskeledu.domain.repository.PuntoInteresRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 //BKD-03: el CRUD de puntos del administrador (P09 y P10) contra ms-contenido. Primero escribe en el servidor,
 //que vuelve a revisar el rol y las reglas (RN-14, RN-30); solo si acepta, guarda en Room la versión que devolvió.
@@ -19,10 +22,33 @@ class PuntosConBackend(
     private val api: BackendApi,
     private val estado: EstadoServidor? = null,
     //ADM-05: el administrador puede quitarle la cápsula a un punto desde P10; el creador no (lo hace al retirarla)
-    private val esAdministrador: suspend () -> Boolean = { false }
+    private val esAdministrador: suspend () -> Boolean = { false },
+    //ADM-03: convierte a WebP la imagen elegida en el teléfono para subirla; null: la imagenUri se envía tal cual
+    private val imagenes: PreparadorImagen? = null
 ) : PuntoInteresRepository by local {
 
     override suspend fun guardar(punto: PuntoInteres) {
+        guardarConImagen(subirImagen(punto))
+    }
+
+    //ADM-03: una imagen recién elegida (content://) solo existe en este teléfono. Se sube primero y el punto se
+    //guarda con la ruta que devolvió el servidor: así la ven todos los teléfonos. Si no se puede subir, no se
+    //guarda nada (el error llega al ViewModel como cualquier otro rechazo del servidor)
+    private suspend fun subirImagen(punto: PuntoInteres): PuntoInteres {
+        val preparador = imagenes ?: return punto
+        if (!RutaImagen.esDelTelefono(punto.imagenUri)) return punto
+        val webp = try {
+            preparador.webp(punto.imagenUri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ErrorBackend(400, "No se pudo leer la imagen elegida. Elige otra")
+        }
+        val parte = MultipartBody.Part.createFormData("archivo", "imagen.webp", webp.toRequestBody(TIPO_WEBP))
+        return punto.copy(imagenUri = llamar { api.subirImagen(parte) }.ruta)
+    }
+
+    private suspend fun guardarConImagen(punto: PuntoInteres) {
         val anterior = local.obtenerPorId(punto.id).first()
         var servidor: PuntoDto? = null
         if (anterior == null) {
@@ -61,6 +87,10 @@ class PuntosConBackend(
     //nombre, descripción, tipo, ubicación, imagen, enlace o QR: lo que solo edita el administrador
     private fun cambiaronLosDatos(anterior: PuntoInteres, nuevo: PuntoInteres): Boolean =
         anterior.copy(capsulaId = nuevo.capsulaId, activo = nuevo.activo, actualizadoEn = nuevo.actualizadoEn) != nuevo
+
+    private companion object {
+        val TIPO_WEBP = "image/webp".toMediaType()
+    }
 }
 
 //BKD-03: las cápsulas del creador (P17 a P18-B) contra ms-contenido, con el mismo esquema que PuntosConBackend.

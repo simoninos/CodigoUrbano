@@ -43,6 +43,7 @@ import com.cookingplastic.triskeledu.data.security.ClaveAndroidKeyStore
 import com.cookingplastic.triskeledu.data.security.ClaveDispositivo
 import com.cookingplastic.triskeledu.data.local.MIGRACION_3_4
 import com.cookingplastic.triskeledu.data.model.RolUsuario
+import com.cookingplastic.triskeledu.data.remoto.ImagenWebpAndroid
 import com.cookingplastic.triskeledu.data.remoto.PuntosConBackend
 import com.cookingplastic.triskeledu.data.remoto.RankingServidor
 import com.cookingplastic.triskeledu.data.remoto.RetrofitServidorApi
@@ -132,7 +133,8 @@ class AppContainer(context: Context) {
         PuntosConAvisos(
             PuntosConBackend(
                 puntosRoom, backendApi, estadoServidor,
-                esAdministrador = { usuarioRepository.usuarioActual().first()?.rol == RolUsuario.ADMINISTRADOR }
+                esAdministrador = { usuarioRepository.usuarioActual().first()?.rol == RolUsuario.ADMINISTRADOR },
+                imagenes = ImagenWebpAndroid(context.applicationContext)
             ),
             generadorNotificaciones
         )

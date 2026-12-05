@@ -4,8 +4,10 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.map.Mapper
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.cookingplastic.triskeledu.data.externo.USER_AGENT_APP
+import com.cookingplastic.triskeledu.data.remoto.RutaImagen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +31,9 @@ class TriskeleduApp : Application(), SingletonImageLoader.Factory {
         container.sincronizarAlEntrar(alcance)
     }
 
-    //Coil descarga las imágenes (la miniatura de Wikipedia) con el User-Agent de la app: Wikimedia rechaza el genérico
+    //Coil descarga las imágenes (la miniatura de Wikipedia) con el User-Agent de la app: Wikimedia rechaza el genérico.
+    //ADM-03: las imágenes de los puntos llegan como "/api/puntos/imagenes/…"; se completan con la dirección del
+    //servidor que la app use en ese momento (emulador, Wi-Fi o Tailscale)
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val cliente = OkHttpClient.Builder()
             .addInterceptor { cadena ->
@@ -37,7 +41,12 @@ class TriskeleduApp : Application(), SingletonImageLoader.Factory {
             }
             .build()
         return ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { cliente })) }
+            .components {
+                add(Mapper<String, String> { dato, _ ->
+                    if (RutaImagen.esDelServidor(dato)) RutaImagen.completa(dato, container.direccionServidor.actual.value) else null
+                })
+                add(OkHttpNetworkFetcherFactory(callFactory = { cliente }))
+            }
             .build()
     }
 }
