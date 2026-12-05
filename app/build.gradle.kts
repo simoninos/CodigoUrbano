@@ -118,6 +118,7 @@ dependencies {
     // Generar QR y mostrar imágenes
     implementation(libs.zxing.core)
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     //Media3 (ExoPlayer): reproductor de las cápsulas (P12)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)

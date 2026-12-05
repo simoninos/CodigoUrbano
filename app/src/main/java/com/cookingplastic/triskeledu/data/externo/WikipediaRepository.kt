@@ -5,6 +5,9 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
+// Wikipedia y Wikimedia piden identificar la app; con el User-Agent genérico de OkHttp las imágenes dan 403
+const val USER_AGENT_APP = "AprendoIA-Triskeledu/1.0 (proyecto academico Android)"
+
 // Lo que muestra el Detalle bajo "Desde Wikipedia"
 data class ResumenLugar(
     val titulo: String,
@@ -60,7 +63,7 @@ class RetrofitWikipediaRepository(private val api: WikipediaApi) : WikipediaRepo
                 .addInterceptor { cadena ->
                     cadena.proceed(
                         cadena.request().newBuilder()
-                            .header("User-Agent", "AprendoIA-Triskeledu/1.0 (proyecto academico Android)")
+                            .header("User-Agent", USER_AGENT_APP)
                             .build()
                     )
                 }
