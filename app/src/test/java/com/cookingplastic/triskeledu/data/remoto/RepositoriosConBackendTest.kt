@@ -30,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.net.ConnectException
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 //Los repositorios ConBackend: primero el servidor (simulado con MockK), después Room (los Fake en memoria)
 class RepositoriosConBackendTest {
@@ -155,6 +156,75 @@ class RepositoriosConBackendTest {
 
         coVerify { api.crearPunto(match { it.id == "p-nuevo" && it.codigoQr == null }) }
         assertEquals("TRISKEL-PI-017", local.obtenerPorId("p-nuevo").first()?.codigoQr)
+    }
+
+    @Test
+    fun imagenDelTelefono_seSubeComoWebp_yElPuntoGuardaLaRutaDelServidor_ADM03() = runTest {
+        val local = FakePuntoInteresRepository()
+        val pedidas = mutableListOf<String>()
+        val conFoto = puntoNuevo().copy(imagenUri = "content://media/external/images/media/31")
+        coEvery { api.subirImagen(any()) } returns ImagenSubidaDto("/api/puntos/imagenes/a.webp")
+        coEvery { api.crearPunto(any()) } answers {
+            val enviado = firstArg<PuntoEnvioDto>()
+            conFoto.copy(imagenUri = enviado.imagenUri).comoDto(codigoQr = "TRISKEL-PI-017")
+        }
+        val repo = PuntosConBackend(local, api, imagenes = { uri -> pedidas += uri; byteArrayOf(1, 2, 3) })
+
+        repo.guardar(conFoto)
+
+        assertEquals(listOf("content://media/external/images/media/31"), pedidas)
+        coVerify { api.crearPunto(match { it.imagenUri == "/api/puntos/imagenes/a.webp" }) }
+        assertEquals("/api/puntos/imagenes/a.webp", local.obtenerPorId("p-nuevo").first()?.imagenUri)
+    }
+
+    @Test
+    fun imagenQueYaEstaEnElServidor_noSeVuelveASubir() = runTest {
+        val local = FakePuntoInteresRepository()
+        val moneda = DatosPrueba.PUNTO_LA_MONEDA.copy(imagenUri = "/api/puntos/imagenes/a.webp")
+        local.guardar(moneda)
+        val editado = moneda.copy(nombre = "La Moneda")
+        coEvery { api.editarPunto(moneda.id, any()) } returns editado.comoDto()
+        val repo = PuntosConBackend(local, api, imagenes = { fail("no debía convertir la imagen"); byteArrayOf() })
+
+        repo.guardar(editado)
+
+        coVerify(exactly = 0) { api.subirImagen(any()) }
+        coVerify { api.editarPunto(moneda.id, match { it.imagenUri == "/api/puntos/imagenes/a.webp" }) }
+    }
+
+    @Test
+    fun siNoSePuedeLeerLaImagen_noSeGuardaNada_yAvisa() = runTest {
+        val local = FakePuntoInteresRepository()
+        val conFoto = puntoNuevo().copy(imagenUri = "content://media/external/images/media/404")
+        val repo = PuntosConBackend(local, api, imagenes = { throw java.io.IOException("archivo borrado") })
+
+        try {
+            repo.guardar(conFoto)
+            fail("debía avisar")
+        } catch (e: ErrorBackend) {
+            assertEquals("No se pudo leer la imagen elegida. Elige otra", e.message)
+        }
+        coVerify(exactly = 0) { api.crearPunto(any()) }
+        assertNull(local.obtenerPorId("p-nuevo").first())
+    }
+
+    @Test
+    fun siElServidorRechazaLaImagen_noSeCreaElPunto() = runTest {
+        val local = FakePuntoInteresRepository()
+        val conFoto = puntoNuevo().copy(imagenUri = "content://media/external/images/media/31")
+        coEvery { api.subirImagen(any()) } throws retrofit2.HttpException(
+            retrofit2.Response.error<Any>(400, """{"error":"La imagen debe ser JPG, PNG o WebP"}""".toResponseBody())
+        )
+        val repo = PuntosConBackend(local, api, imagenes = { byteArrayOf(1) })
+
+        try {
+            repo.guardar(conFoto)
+            fail("debía rechazar")
+        } catch (e: ErrorBackend) {
+            assertEquals("La imagen debe ser JPG, PNG o WebP", e.message)
+        }
+        coVerify(exactly = 0) { api.crearPunto(any()) }
+        assertNull(local.obtenerPorId("p-nuevo").first())
     }
 
     @Test

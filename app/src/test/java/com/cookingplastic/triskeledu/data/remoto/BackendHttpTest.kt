@@ -4,6 +4,9 @@ import com.cookingplastic.triskeledu.data.local.DatosPrueba
 import com.cookingplastic.triskeledu.data.model.RolUsuario
 import com.cookingplastic.triskeledu.data.sincronizacion.MotivoRechazo
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -55,6 +58,26 @@ class BackendHttpTest {
         assertNull(peticion.getHeader("Authorization"))
         assertEquals("abc.def.ghi", sesion.token)
         assertEquals(RolUsuario.CLIENTE, sesion.usuario.rol)
+    }
+
+    @Test
+    fun subirImagen_mandaElWebpEnLaParteArchivo_yLeeLaRuta_ADM03() = runTest {
+        token = "token-admin"
+        responder(201, """{"ruta":"/api/puntos/imagenes/a.webp"}""")
+        val webp = byteArrayOf('R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte())
+        val parte = MultipartBody.Part.createFormData("archivo", "imagen.webp", webp.toRequestBody("image/webp".toMediaType()))
+
+        val subida = llamar { api.subirImagen(parte) }
+
+        val peticion = servidor.takeRequest()
+        assertEquals("POST", peticion.method)
+        assertEquals("/api/puntos/imagenes", peticion.path)
+        assertTrue(peticion.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
+        val cuerpo = peticion.body.readUtf8()
+        assertTrue(cuerpo.contains("""name="archivo"; filename="imagen.webp""""))
+        assertTrue(cuerpo.contains("Content-Type: image/webp"))
+        assertEquals("Bearer token-admin", peticion.getHeader("Authorization"))
+        assertEquals("/api/puntos/imagenes/a.webp", subida.ruta)
     }
 
     @Test

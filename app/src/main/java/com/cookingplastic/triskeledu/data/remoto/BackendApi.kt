@@ -1,12 +1,15 @@
 package com.cookingplastic.triskeledu.data.remoto
 
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -50,6 +53,11 @@ interface BackendApi {
     //CRE-08: el creador asocia su cápsula; no puede editar el resto del punto
     @PUT("api/puntos/{id}/capsula")
     suspend fun asociarCapsula(@Path("id") id: String, @Body cuerpo: AsociarDto): PuntoDto
+
+    //ADM-03: sube la imagen del punto (WebP); devuelve la ruta que se guarda en imagenUri
+    @Multipart
+    @POST("api/puntos/imagenes")
+    suspend fun subirImagen(@Part archivo: MultipartBody.Part): ImagenSubidaDto
 
     //Response<Unit>: el 204 no trae cuerpo
     @DELETE("api/puntos/{id}")
